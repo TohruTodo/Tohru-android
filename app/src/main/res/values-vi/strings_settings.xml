@@ -42,6 +42,14 @@
     <string name="settings_gc_interval_label">Chu kỳ GC (ngày)</string>
     <string name="settings_export_keep_label">ZIP export giữ lại</string>
     <string name="settings_section_debug">Gỡ lỗi</string>
+    <string name="settings_section_backup">Sao lưu</string>
+    <string name="settings_backup_export">Xuất cấu hình</string>
+    <string name="settings_backup_import">Nhập cấu hình</string>
+    <string name="settings_backup_support">Không gồm đường dẫn kho và thông tin đăng nhập.</string>
+    <string name="settings_backup_exported">Đã xuất cấu hình.</string>
+    <string name="settings_backup_imported">Đã nhập cấu hình.</string>
+    <string name="settings_backup_invalid">Tệp cấu hình không hợp lệ.</string>
+    <string name="settings_backup_failed">Không đọc hoặc ghi được tệp cấu hình.</string>
     <string name="settings_export_log">Xuất log chẩn đoán</string>
     <string name="settings_export_log_failed">Không xuất được log chẩn đoán.</string>
     <string name="settings_share_log_title">Chia sẻ log Tohru</string>

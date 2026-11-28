@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.tohrutodo.tohru.AppLanguage
 import io.github.tohrutodo.tohru.AppLocale
+import io.github.tohrutodo.tohru.backup.SettingsBackup
 import io.github.tohrutodo.tohru.findActivity
 import io.github.tohrutodo.tohru.debug.Diagnostics
 import android.net.Uri
@@ -234,9 +235,105 @@ fun SettingsScreen(
             repoError = resources.getString(R.string.settings_repo_pick_failed)
         }
     }
+
+    fun currentBackup() = SettingsBackup(
+        remote = remote.trim(),
+        username = username.trim(),
+        branch = prefs.getString(SyncSettings.KEY_BRANCH, "").orEmpty(),
+        authorName = authorName.trim().ifBlank { SyncSettings.DEFAULT_AUTHOR_NAME },
+        authorEmail = authorEmail.trim().ifBlank { SyncSettings.DEFAULT_AUTHOR_EMAIL },
+        inboxPrefixes = TaskSettings.encode(TaskSettings.parseList(inboxDraft)),
+        notePrefixes = TaskSettings.encode(TaskSettings.parseList(noteDraft)),
+        keepOverlay = keepOverlay,
+        recoveryKeep = recoveryKeep.toIntOrNull() ?: maintenance.recoveryKeep,
+        gcEnabled = gcEnabled,
+        gcIntervalDays = gcDays.toIntOrNull() ?: maintenance.gcIntervalDays,
+        exportKeep = exportKeep.toIntOrNull() ?: maintenance.exportKeep,
+        themeMode = themeMode.name.lowercase(),
+        dynamic = dynamic,
+        haptics = haptics,
+        language = language.value,
+    )
+
+    fun applyBackup(backup: SettingsBackup) {
+        saveJob?.cancel()
+        saveJob = null
+        backup.writeTo(prefs)
+        remote = backup.remote
+        username = backup.username
+        authorName = backup.authorName.ifBlank { SyncSettings.DEFAULT_AUTHOR_NAME }
+        authorEmail = backup.authorEmail.ifBlank { SyncSettings.DEFAULT_AUTHOR_EMAIL }
+        inboxDraft = backup.inboxPrefixes
+        noteDraft = backup.notePrefixes
+        keepOverlay = backup.keepOverlay
+        recoveryKeep = backup.recoveryKeep.toString()
+        gcEnabled = backup.gcEnabled
+        gcDays = backup.gcIntervalDays.toString()
+        exportKeep = backup.exportKeep.toString()
+        language = AppLanguage.fromValue(backup.language)
+        onTaskConfigChange(
+            TaskSettings.parseList(backup.inboxPrefixes),
+            TaskSettings.parseList(backup.notePrefixes),
+        )
+        onDynamicChange(backup.dynamic)
+        onThemeModeChange(ThemeMode.fromValue(backup.themeMode))
+        onHapticsChange(backup.haptics)
+        AppLocale.apply(context, language)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            context.findActivity()?.recreate()
+        }
+    }
+
+    val backupExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            uiScope.launch {
+                try {
+                    flushSave()
+                    val text = currentBackup().encode()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(text.toByteArray(Charsets.UTF_8))
+                        } ?: error("no output stream")
+                    }
+                    snackbar.showSnackbar(resources.getString(R.string.settings_backup_exported))
+                } catch (error: Exception) {
+                    Log.e("TohruSettings", "config export failed", error)
+                    snackbar.showSnackbar(resources.getString(R.string.settings_backup_failed))
+                }
+            }
+        }
+    }
+
+    val backupImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            uiScope.launch {
+                try {
+                    val text = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }
+                    val backup = text?.let(SettingsBackup::decode)
+                    if (backup == null) {
+                        snackbar.showSnackbar(resources.getString(R.string.settings_backup_invalid))
+                    } else {
+                        applyBackup(backup)
+                        snackbar.showSnackbar(resources.getString(R.string.settings_backup_imported))
+                    }
+                } catch (error: Exception) {
+                    Log.e("TohruSettings", "config import failed", error)
+                    snackbar.showSnackbar(resources.getString(R.string.settings_backup_failed))
+                }
+            }
+        }
+    }
+
     var appearanceExpanded by rememberSaveable { mutableStateOf(true) }
     var taskExpanded by rememberSaveable { mutableStateOf(true) }
     var syncExpanded by rememberSaveable { mutableStateOf(true) }
+    var backupExpanded by rememberSaveable { mutableStateOf(false) }
     var debugExpanded by rememberSaveable { mutableStateOf(true) }
     var aboutExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -517,6 +614,35 @@ fun SettingsScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            SettingsSection(
+                title = stringResource(R.string.settings_section_backup),
+                icon = R.drawable.ic_backup,
+                expanded = backupExpanded,
+                onExpandChange = { backupExpanded = it },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { backupExporter.launch(SettingsBackup.FILE_NAME) }) {
+                            Text(stringResource(R.string.settings_backup_export))
+                        }
+                        TextButton(
+                            onClick = {
+                                backupImporter.launch(
+                                    arrayOf("application/json", "application/octet-stream", "text/plain"),
+                                )
+                            },
+                        ) {
+                            Text(stringResource(R.string.settings_backup_import))
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_backup_support),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

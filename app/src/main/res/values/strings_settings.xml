@@ -42,6 +42,14 @@
     <string name="settings_gc_interval_label">GC interval (days)</string>
     <string name="settings_export_keep_label">ZIP exports to keep</string>
     <string name="settings_section_debug">Debug</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_backup_export">Export configuration</string>
+    <string name="settings_backup_import">Import configuration</string>
+    <string name="settings_backup_support">Repository path and credentials are not included.</string>
+    <string name="settings_backup_exported">Configuration exported.</string>
+    <string name="settings_backup_imported">Configuration imported.</string>
+    <string name="settings_backup_invalid">Invalid configuration file.</string>
+    <string name="settings_backup_failed">Could not read or write the configuration file.</string>
     <string name="settings_export_log">Export diagnostic log</string>
     <string name="settings_export_log_failed">Could not export the diagnostic log.</string>
     <string name="settings_share_log_title">Share Tohru log</string>
