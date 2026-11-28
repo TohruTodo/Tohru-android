@@ -1,5 +1,3 @@
-<div align="center">
-
 # Tohru
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
@@ -10,11 +8,11 @@
 [![Release](https://img.shields.io/github/v/release/TohruTodo/Tohru-android)](https://github.com/TohruTodo/Tohru-android/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-</div>
-
 ## Cài đặt
 
-Tải APK mới nhất từ [Releases](https://github.com/TohruTodo/Tohru-android/releases).
+[![GitHub](https://github.com/NeoApplications/Neo-Backup/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png?raw=true)](https://github.com/TohruTodo/Tohru-android/releases/latest)
+[![ObtainX](https://github.com/bikram-agarwal/ObtainX/blob/main/docs/assets/badge_obtainium.png?raw=true)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/TohruTodo/Tohru-android)
+
 Tohru cần Android 8.0 (API 26) trở lên.
 
 Lần chạy đầu tiên tạo một kho trong bộ nhớ riêng của ứng dụng. Để dùng kho có
@@ -189,10 +187,10 @@ Nội dung Markdown.
 | --- | --- |
 | `INTERNET` | Fetch, pull và push Git |
 | `SYSTEM_ALERT_WINDOW` | Lớp phủ nhiệm vụ nhanh |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Giữ dịch vụ lớp phủ hoạt động |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Giữ lớp phủ |
 | `POST_NOTIFICATIONS` | Thông báo dịch vụ chạy nền cho lớp phủ |
 | `VIBRATE` | Phản hồi rung |
-| `MANAGE_EXTERNAL_STORAGE` | Đường dẫn kho tuỳ chọn nằm ngoài vùng nhớ ứng dụng |
+| `MANAGE_EXTERNAL_STORAGE` | Đường dẫn kho ngoài vùng nhớ ứng dụng |
 
 ## Build
 

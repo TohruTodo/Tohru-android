@@ -1,5 +1,3 @@
-<div align="center">
-
 # Tohru
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
@@ -10,11 +8,11 @@ A task management app that prioritizes simplicity, speed, and data ownership.
 [![Release](https://img.shields.io/github/v/release/TohruTodo/Tohru-android)](https://github.com/TohruTodo/Tohru-android/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-</div>
-
 ## Install
 
-Download the latest APK from [Releases](https://github.com/TohruTodo/Tohru-android/releases).
+[![GitHub](https://github.com/NeoApplications/Neo-Backup/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png?raw=true)](https://github.com/TohruTodo/Tohru-android/releases/latest)
+[![ObtainX](https://github.com/bikram-agarwal/ObtainX/blob/main/docs/assets/badge_obtainium.png?raw=true)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/TohruTodo/Tohru-android)
+
 Tohru requires Android 8.0 (API 26) or later.
 
 The first start creates a repository in app-private storage. To use an existing
@@ -185,10 +183,10 @@ Body text in Markdown.
 | --- | --- |
 | `INTERNET` | Git fetch, pull, and push |
 | `SYSTEM_ALERT_WINDOW` | Quick task overlay |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Keep the overlay service alive |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Overlay service |
 | `POST_NOTIFICATIONS` | Foreground notification for the overlay |
 | `VIBRATE` | Haptic feedback |
-| `MANAGE_EXTERNAL_STORAGE` | Optional repository paths outside the app sandbox |
+| `MANAGE_EXTERNAL_STORAGE` | Paths outside the app sandbox |
 
 ## Build
 
