@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,12 +55,8 @@ import io.github.tohrutodo.tohru.security.CredentialVault
 import io.github.tohrutodo.tohru.store.TaskStore
 import io.github.tohrutodo.tohru.store.TaskStoreEvent
 import io.github.tohrutodo.tohru.sync.ConflictResolution
-import io.github.tohrutodo.tohru.sync.ConflictSession
-import io.github.tohrutodo.tohru.sync.GitBranch
-import io.github.tohrutodo.tohru.sync.GitSnapshot
 import io.github.tohrutodo.tohru.sync.GitSync
-import io.github.tohrutodo.tohru.sync.PullOutcome
-import io.github.tohrutodo.tohru.sync.syncFailureRes
+import io.github.tohrutodo.tohru.sync.SyncAction
 import io.github.tohrutodo.tohru.sync.SyncSettings
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskArchive
@@ -141,12 +136,8 @@ fun AppRoot(
     var previewTaskId by rememberSaveable { mutableStateOf<String?>(null) }
     var branchDialog by remember { mutableStateOf(false) }
     var newBranch by remember { mutableStateOf("") }
-    var branches by remember { mutableStateOf<List<GitBranch>>(emptyList()) }
     var branchToDelete by remember { mutableStateOf<String?>(null) }
     var selectionList by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var gitSnapshot by remember { mutableStateOf<GitSnapshot?>(null) }
-    var gitBusy by remember { mutableStateOf(false) }
-    var conflictSession by remember { mutableStateOf<ConflictSession?>(null) }
     var commitDialog by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<File?>(null) }
 
@@ -191,9 +182,23 @@ fun AppRoot(
         }
     }
     val hostKeyRequest by prompter.hostKey.collectAsStateWithLifecycle()
-    var lastSync by remember { mutableLongStateOf(SyncSettings.readLastSync(prefs)) }
+    val syncRunning by app.sync.running.collectAsStateWithLifecycle()
+    val conflictSession by app.sync.conflict.collectAsStateWithLifecycle()
+    val gitSnapshot by app.sync.snapshot.collectAsStateWithLifecycle()
+    val branchesState by app.sync.branches.collectAsStateWithLifecycle()
+    val branches = branchesState.orEmpty()
+    val lastSync by app.sync.lastSync.collectAsStateWithLifecycle()
+    val gitBusy = syncRunning != null
     val lastSyncLabel = lastSync.takeIf { it > 0 }?.let {
         stringResource(R.string.app_last_sync, relativeTime(it, System.currentTimeMillis(), resources))
+    }
+
+    LaunchedEffect(app.sync) {
+        app.sync.outcome.collect { outcome ->
+            if (outcome == null) return@collect
+            app.sync.consumeOutcome()
+            snackbar.showSnackbar(outcome.message)
+        }
     }
 
     LaunchedEffect(store) {
@@ -220,10 +225,9 @@ fun AppRoot(
             snackbar.showSnackbar(resources.getString(R.string.app_task_data_error))
         }
         tasksLoaded = true
-        gitSnapshot = git.snapshot()
-        conflictSession = git.pendingSession()
+        app.sync.restore()
         pruneExports(File(context.cacheDir, "exports"), SyncSettings.readMaintenance(prefs).exportKeep)
-        uiScope.launch { git.maintain() }
+        if (!app.sync.isBusy()) uiScope.launch { git.maintain() }
     }
     LaunchedEffect(tasks, tasksLoaded, notePrefixes, order) {
         if (!tasksLoaded) return@LaunchedEffect
@@ -237,13 +241,12 @@ fun AppRoot(
     }
     LaunchedEffect(tasks) {
         delay(350)
-        gitSnapshot = git.snapshot()
+        app.sync.refreshSnapshot()
     }
     LaunchedEffect(editingTaskId, tasks) {
         val id = editingTaskId
         if (id != null && tasks.none { it.id == id }) editingTaskId = null
     }
-
     // Priority: sheet handles itself, then edit mode, then navigation.
     BackHandler(enabled = editMode) {
         editMode = false
@@ -264,302 +267,61 @@ fun AppRoot(
     }
 
     fun refreshGit() {
-        uiScope.launch { gitSnapshot = git.snapshot() }
-    }
-
-    fun syncFailureMessage(error: Throwable): String {
-        Log.e("TohruSync", "sync operation failed", error)
-        return resources.getString(syncFailureRes(error))
-    }
-
-    fun markSynced() {
-        SyncSettings.saveLastSync(prefs)
-        lastSync = System.currentTimeMillis()
-    }
-
-    fun beginGitOperation(): Boolean {
-        if (gitBusy) return false
-        gitBusy = true
-        // A previous result must not sit in the snackbar queue while a new
-        // operation is already running.
-        snackbar.currentSnackbarData?.dismiss()
-        return true
-    }
-
-    suspend fun endGitOperation(message: String?) {
-        gitSnapshot = runCatching { git.snapshot() }.getOrNull() ?: gitSnapshot
-        gitBusy = false
-        message?.let { snackbar.showSnackbar(it) }
-        uiScope.launch { git.maintain() }
+        app.sync.refreshSnapshot()
     }
 
     fun openBranches() {
         newBranch = ""
-        uiScope.launch {
-            val cached = git.branches().getOrElse {
-                snackbar.showSnackbar(syncFailureMessage(it))
-                return@launch
-            }
-            branches = cached
-            branchDialog = true
-            // Refresh remote refs in the background so a branch created
-            // elsewhere appears without delaying the dialog.
-            git.fetch()
-            git.branches().onSuccess { branches = it }
-        }
+        branchDialog = true
+        app.sync.loadBranches()
     }
 
     fun deleteBranch(name: String) {
         branchToDelete = null
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                val result = git.deleteBranch(name)
-                if (result.isSuccess) {
-                    branches = git.branches().getOrDefault(branches)
-                    outcome = resources.getString(R.string.app_branch_deleted, name)
-                } else {
-                    outcome = syncFailureMessage(result.exceptionOrNull()!!)
-                }
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        app.sync.deleteBranch(name)
     }
 
     fun chooseBranch(name: String, create: Boolean = false) {
         branchDialog = false
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                val result = if (create) git.createBranch(name) else git.checkout(name)
-                if (result.isSuccess) {
-                    store.refresh()
-                    outcome = if (create) {
-                        resources.getString(R.string.app_branch_created, name)
-                    } else {
-                        resources.getString(R.string.app_branch_switched, name)
-                    }
-                } else {
-                    outcome = syncFailureMessage(result.exceptionOrNull()!!)
-                }
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        app.sync.chooseBranch(name, create)
     }
 
     fun commitNow(message: String) {
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                store.flushWrites()
-                val committed = git.commit(message)
-                outcome = committed.fold(
-                    onSuccess = { resources.getString(R.string.app_commit_local) },
-                    onFailure = { syncFailureMessage(it) },
-                )
-                if (committed.isSuccess) store.refresh()
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        snackbar.currentSnackbarData?.dismiss()
+        app.sync.commitNow(message)
     }
 
     fun fetchNow() {
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                outcome = git.fetch().fold(
-                    onSuccess = { resources.getString(R.string.app_remote_updated) },
-                    onFailure = { syncFailureMessage(it) },
-                )
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        snackbar.currentSnackbarData?.dismiss()
+        app.sync.fetchNow()
     }
 
     fun pullNow() {
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                store.flushWrites()
-                val pulled = git.pull()
-                if (pulled.isFailure) {
-                    outcome = syncFailureMessage(pulled.exceptionOrNull()!!)
-                } else {
-                    when (val result = pulled.getOrThrow()) {
-                        is PullOutcome.Conflicts -> conflictSession = result.session
-                        PullOutcome.UpToDate, PullOutcome.Updated -> {
-                            store.refresh()
-                            markSynced()
-                            outcome = resources.getString(R.string.app_pulled)
-                        }
-                    }
-                }
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        snackbar.currentSnackbarData?.dismiss()
+        app.sync.pullNow()
     }
 
     fun pushNow() {
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                val pushed = git.push()
-                outcome = pushed.fold(
-                    onSuccess = {
-                        markSynced()
-                        resources.getString(R.string.app_pushed)
-                    },
-                    onFailure = { syncFailureMessage(it) },
-                )
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        snackbar.currentSnackbarData?.dismiss()
+        app.sync.pushNow()
     }
 
     fun syncNow() {
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                store.flushWrites()
-                var snapshot = git.snapshot()
-                if (!snapshot.remoteConfigured) {
-                    outcome = resources.getString(R.string.sync_error_not_configured)
-                    return@launch
-                }
-                if (snapshot.conflicts.isNotEmpty()) {
-                    conflictSession = git.pendingSession()
-                    return@launch
-                }
-                if (snapshot.dirtyFiles.isNotEmpty() || snapshot.unpushedCommits > 0) {
-                    val fileCount = snapshot.pendingFiles
-                    val fileName = snapshot.pendingFileName?.substringAfterLast('/')
-                    val scopeLabel = if (fileCount == 1 && fileName != null) {
-                        fileName
-                    } else {
-                        "$fileCount ${if (fileCount == 1) "file" else "files"}"
-                    }
-                    val committed = git.commit("chore(tasks): sync $scopeLabel")
-                    if (committed.isFailure) {
-                        outcome = syncFailureMessage(committed.exceptionOrNull()!!)
-                        return@launch
-                    }
-                }
-                val pulled = git.pull(rebase = true)
-                if (pulled.isFailure) {
-                    outcome = syncFailureMessage(pulled.exceptionOrNull()!!)
-                    return@launch
-                }
-                when (val result = pulled.getOrThrow()) {
-                    is PullOutcome.Conflicts -> {
-                        conflictSession = result.session
-                        return@launch
-                    }
-                    PullOutcome.UpToDate, PullOutcome.Updated -> Unit
-                }
-                snapshot = git.snapshot()
-                if (snapshot.ahead > 0) {
-                    val pushed = git.push()
-                    if (pushed.isFailure) {
-                        outcome = syncFailureMessage(pushed.exceptionOrNull()!!)
-                        return@launch
-                    }
-                }
-                store.refresh()
-                markSynced()
-                outcome = resources.getString(R.string.app_synced)
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        snackbar.currentSnackbarData?.dismiss()
+        app.sync.syncNow()
     }
 
     fun applyConflict(resolution: ConflictResolution) {
-        conflictSession = null
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                val applied = git.applySession(resolution)
-                if (applied.isFailure) {
-                    conflictSession = git.pendingSession()
-                    outcome = syncFailureMessage(applied.exceptionOrNull()!!)
-                } else {
-                    store.refresh()
-                    outcome = resources.getString(R.string.app_conflict_resolved)
-                }
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        app.sync.applyConflict(resolution)
     }
 
     fun discardConflict() {
-        conflictSession = null
-        if (!beginGitOperation()) return
-        uiScope.launch {
-            var outcome: String? = null
-            try {
-                outcome = git.discardSession().fold(
-                    onSuccess = { resources.getString(R.string.app_conflict_discarded) },
-                    onFailure = { syncFailureMessage(it) },
-                )
-            } catch (error: kotlinx.coroutines.CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                outcome = syncFailureMessage(error)
-            } finally {
-                endGitOperation(outcome)
-            }
-        }
+        app.sync.discardConflict()
     }
 
+
     fun exportArchive() {
-        if (!beginGitOperation()) return
+        if (!app.sync.beginLocal(SyncAction.ARCHIVE_EXPORT)) return
         uiScope.launch {
             var outcome: String? = null
             try {
@@ -582,7 +344,7 @@ fun AppRoot(
                 Log.e("TohruArchive", "zip export failed", error)
                 outcome = resources.getString(R.string.app_export_failed)
             } finally {
-                endGitOperation(outcome)
+                app.sync.endLocal(SyncAction.ARCHIVE_EXPORT, outcome)
             }
         }
     }
@@ -590,7 +352,7 @@ fun AppRoot(
     fun importArchive(mode: TaskArchive.MergeMode) {
         val file = pendingImport ?: return
         pendingImport = null
-        if (!beginGitOperation()) return
+        if (!app.sync.beginLocal(SyncAction.ARCHIVE_IMPORT)) return
         uiScope.launch {
             var outcome: String? = null
             try {
@@ -603,7 +365,7 @@ fun AppRoot(
                 outcome = resources.getString(R.string.app_import_failed)
             } finally {
                 file.delete()
-                endGitOperation(outcome)
+                app.sync.endLocal(SyncAction.ARCHIVE_IMPORT, outcome, refreshSnapshot = true)
             }
         }
     }
@@ -718,11 +480,7 @@ fun AppRoot(
                             onFetch = ::fetchNow,
                             onPull = ::pullNow,
                             onPush = ::pushNow,
-                            onResolve = {
-                                uiScope.launch {
-                                    conflictSession = git.pendingSession()
-                                }
-                            },
+                            onResolve = { app.sync.reloadConflict() },
                             onShowDirty = { screen = Screen.GitDirty },
                             onHistory = { screen = Screen.GitHistory },
                             onSettings = { screen = Screen.Settings },

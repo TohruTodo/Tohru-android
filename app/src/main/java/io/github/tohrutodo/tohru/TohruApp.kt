@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +16,9 @@ import io.github.tohrutodo.tohru.security.KeystoreVault
 import io.github.tohrutodo.tohru.store.TaskStore
 import io.github.tohrutodo.tohru.sync.GitSync
 import io.github.tohrutodo.tohru.sync.JGitSync
+import io.github.tohrutodo.tohru.sync.SyncController
+import io.github.tohrutodo.tohru.sync.SyncMessages
+import io.github.tohrutodo.tohru.sync.SyncPersistence
 import io.github.tohrutodo.tohru.sync.SyncSettings
 import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.ui.SyncPrompter
@@ -30,6 +36,12 @@ class TohruApp : Application() {
         private set
     lateinit var git: GitSync
         private set
+    lateinit var sync: SyncController
+        private set
+
+    // Git operations started from the UI must survive activity recreation, so
+    // they run here rather than in a composition scope.
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _collapsed = MutableStateFlow<Set<String>>(emptySet())
     val collapsed: StateFlow<Set<String>> = _collapsed.asStateFlow()
@@ -43,6 +55,19 @@ class TohruApp : Application() {
         prompter = SyncPrompter()
         _collapsed.value = prefs.getStringSet("collapsed", emptySet())?.toSet().orEmpty()
         reloadGraph()
+        sync = SyncController(
+            scope = appScope,
+            messages = object : SyncMessages {
+                override fun text(id: Int, args: List<Any>): String =
+                    getString(id, *args.toTypedArray())
+            },
+            persistence = object : SyncPersistence {
+                override fun readLastSync(): Long = SyncSettings.readLastSync(prefs)
+                override fun writeLastSync(at: Long) = SyncSettings.saveLastSync(prefs, at)
+            },
+            gitProvider = { git },
+            storeProvider = { store },
+        )
     }
 
     // Used after the repository path changes. The activity is recreated, and
