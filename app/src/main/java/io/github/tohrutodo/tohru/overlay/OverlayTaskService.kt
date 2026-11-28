@@ -5,10 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -24,7 +22,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -64,12 +61,6 @@ class OverlayTaskService : Service(),
     private val vmStore = ViewModelStore()
     private val backDispatcher = OnBackPressedDispatcher()
     private var overlayView: ComposeView? = null
-    private val systemDialogReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val reason = intent.getStringExtra("reason")
-            if (reason == "homekey" || reason == "recentapps") stopSelf()
-        }
-    }
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
@@ -85,14 +76,6 @@ class OverlayTaskService : Service(),
             override fun handleOnBackPressed() = stopSelf()
         })
         createChannel()
-        runCatching {
-            ContextCompat.registerReceiver(
-                this,
-                systemDialogReceiver,
-                IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -117,7 +100,6 @@ class OverlayTaskService : Service(),
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        runCatching { unregisterReceiver(systemDialogReceiver) }
         overlayView?.let { runCatching { windowManager.removeView(it) } }
         overlayView = null
         OverlayRuntime.active.value = false
@@ -169,7 +151,9 @@ class OverlayTaskService : Service(),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            // The overlay never resizes for the IME; Compose pads the focused
+            // content with imePadding() instead.
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 windowManager.isCrossWindowBlurEnabled
             ) {
