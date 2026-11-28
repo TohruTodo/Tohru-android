@@ -23,6 +23,7 @@
     <string name="app_archived">Archived</string>
     <string name="app_archived_count">Archived %1$d items</string>
     <string name="app_undo">Undo</string>
+    <string name="app_redo">Redo</string>
     <string name="app_restored_count">Restored %1$d items</string>
     <string name="app_deleted_count">Deleted %1$d items</string>
     <string name="app_order_reset">Cleared the manual order</string>

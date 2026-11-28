@@ -125,6 +125,7 @@ class SyncController(
         }
         if (snapshot.conflicts.isNotEmpty()) {
             _conflict.value = git.pendingSession()
+            store.clearHistory()
             return@run
         }
         if (snapshot.dirtyFiles.isNotEmpty() || snapshot.unpushedCommits > 0) {
@@ -140,6 +141,7 @@ class SyncController(
         when (val pulled = git.pull(rebase = true).getOrThrow()) {
             is PullOutcome.Conflicts -> {
                 _conflict.value = pulled.session
+                store.clearHistory()
                 return@run
             }
             PullOutcome.UpToDate, PullOutcome.Updated -> Unit
@@ -149,6 +151,7 @@ class SyncController(
             git.push().getOrThrow()
         }
         store.refresh()
+        store.clearHistory()
         markSynced()
         _outcome.value = SyncOutcome(SyncAction.SYNC, messages.text(R.string.app_synced))
     }
@@ -158,9 +161,11 @@ class SyncController(
         when (val pulled = git.pull().getOrThrow()) {
             is PullOutcome.Conflicts -> {
                 _conflict.value = pulled.session
+                store.clearHistory()
             }
             PullOutcome.UpToDate, PullOutcome.Updated -> {
                 store.refresh()
+                store.clearHistory()
                 markSynced()
                 _outcome.value = SyncOutcome(SyncAction.PULL, messages.text(R.string.app_pulled))
             }
@@ -205,6 +210,7 @@ class SyncController(
         run(action) {
             if (create) git.createBranch(name).getOrThrow() else git.checkout(name).getOrThrow()
             store.refresh()
+            store.clearHistory()
             reloadBranches()
             val message = if (create) {
                 messages.text(R.string.app_branch_created, listOf(name))
@@ -233,6 +239,7 @@ class SyncController(
             throw error
         }
         store.refresh()
+        store.clearHistory()
         _outcome.value = SyncOutcome(
             SyncAction.CONFLICT_APPLY,
             messages.text(R.string.app_conflict_resolved),
@@ -242,6 +249,7 @@ class SyncController(
     fun discardConflict() = run(SyncAction.CONFLICT_DISCARD) {
         _conflict.value = null
         git.discardSession().getOrThrow()
+        store.clearHistory()
         _outcome.value = SyncOutcome(
             SyncAction.CONFLICT_DISCARD,
             messages.text(R.string.app_conflict_discarded),

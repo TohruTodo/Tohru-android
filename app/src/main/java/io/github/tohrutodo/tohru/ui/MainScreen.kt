@@ -135,6 +135,10 @@ fun MainScreen(
     gitSnapshot: GitSnapshot?,
     gitBusy: Boolean,
     onSync: () -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     gitPanel: @Composable () -> Unit,
     snackbar: SnackbarHostState,
 ) {
@@ -405,6 +409,18 @@ fun MainScreen(
                         stringResource(R.string.app_manage)
                     },
                     actions = {
+                        TohruIconButton(
+                            icon = R.drawable.ic_undo,
+                            description = stringResource(R.string.app_undo),
+                            onClick = onUndo,
+                            enabled = canUndo,
+                        )
+                        TohruIconButton(
+                            icon = R.drawable.ic_redo,
+                            description = stringResource(R.string.app_redo),
+                            onClick = onRedo,
+                            enabled = canRedo,
+                        )
                         SyncTopBarButton(snapshot = gitSnapshot, busy = gitBusy, onClick = onSync)
                         TohruIconButton(
                             icon = R.drawable.ic_archive,

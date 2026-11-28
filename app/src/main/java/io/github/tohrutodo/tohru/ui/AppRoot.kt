@@ -37,6 +37,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -171,6 +179,7 @@ fun AppRoot(
     val readmes by store.readmes.collectAsStateWithLifecycle()
     val order by store.order.collectAsStateWithLifecycle()
     val taskLinks by store.links.collectAsStateWithLifecycle()
+    val undoState by store.undoState.collectAsStateWithLifecycle()
     val active = remember(tasks) { tasks.filterNot { it.archived } }
     val openTaskLink: (String) -> Unit = { ref ->
         val target = taskLinks.idFor(ref)?.let { id -> tasks.firstOrNull { it.id == id } }
@@ -247,6 +256,11 @@ fun AppRoot(
         val id = editingTaskId
         if (id != null && tasks.none { it.id == id }) editingTaskId = null
     }
+    LaunchedEffect(previewTaskId, tasks) {
+        val id = previewTaskId
+        if (id != null && tasks.none { it.id == id }) previewTaskId = null
+    }
+
     // Priority: sheet handles itself, then edit mode, then navigation.
     BackHandler(enabled = editMode) {
         editMode = false
@@ -258,6 +272,35 @@ fun AppRoot(
         uiScope.launch {
             store.save(Task(id = TaskFile.newId(), title = title, body = body))
             page = PAGE_TASKS
+        }
+    }
+
+    fun undo() {
+        uiScope.launch {
+            if (store.undo()) selectionList = emptyList()
+        }
+    }
+
+    fun redo() {
+        uiScope.launch {
+            if (store.redo()) selectionList = emptyList()
+        }
+    }
+
+    fun handleHistoryKey(event: KeyEvent): Boolean {
+        if (screen !is Screen.Main || event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
+            return false
+        }
+        return when (event.key) {
+            Key.Z -> {
+                if (event.isShiftPressed) redo() else undo()
+                true
+            }
+            Key.Y -> {
+                redo()
+                true
+            }
+            else -> false
         }
     }
 
@@ -412,7 +455,12 @@ fun AppRoot(
 
     val textMenuState = remember { AppTextContextMenuState() }
     TohruTheme(dynamic = dynamic, mode = themeMode) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent(::handleHistoryKey),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
             Box(modifier = Modifier.fillMaxSize()) {
             when (val current = screen) {
                 is Screen.Main -> MainScreen(
@@ -469,6 +517,10 @@ fun AppRoot(
                     gitSnapshot = gitSnapshot,
                     gitBusy = gitBusy,
                     onSync = ::syncNow,
+                    canUndo = undoState.canUndo,
+                    canRedo = undoState.canRedo,
+                    onUndo = ::undo,
+                    onRedo = ::redo,
                     gitPanel = {
                         GitPanel(
                             snapshot = gitSnapshot,
@@ -514,6 +566,10 @@ fun AppRoot(
                             }
                         },
                         onExit = { screen = Screen.Main },
+                        canUndo = undoState.canUndo,
+                        canRedo = undoState.canRedo,
+                        onUndo = ::undo,
+                        onRedo = ::redo,
                     )
                 }
                 is Screen.Archive -> ArchiveScreen(

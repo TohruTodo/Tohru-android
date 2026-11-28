@@ -129,6 +129,10 @@ fun TaskDetailScreen(
     showTitle: Boolean = true,
     titleEditable: Boolean = true,
     linkBasePath: String? = null,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     var title by rememberSaveable(taskId) { mutableStateOf(task?.title) }
     var bodyValue by rememberSaveable(taskId, stateSaver = TextFieldValue.Saver) {
@@ -140,6 +144,8 @@ fun TaskDetailScreen(
         )
     }
     val body = bodyValue.text
+    val titleHistory = remember(taskId) { ValueHistory<String>() }
+    val bodyHistory = remember(taskId) { ValueHistory<TextFieldValue>() }
     var showLinkPicker by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = DETAIL_EDIT) { 2 }
     val editListState = rememberLazyListState()
@@ -166,6 +172,7 @@ fun TaskDetailScreen(
         val link = "[$label]($destination)"
         val separator = if (text.getOrNull(end)?.isWhitespace() == true) "" else " "
         val insertion = link + separator
+        bodyHistory.record(bodyValue)
         bodyValue = TextFieldValue(
             text = text.replaceRange(start, end, insertion),
             selection = TextRange(start + insertion.length),
@@ -232,11 +239,12 @@ fun TaskDetailScreen(
     val markdownColors = tohruMarkdownColors()
     val markdownTypography = tohruMarkdownTypography()
     val latestBody by rememberUpdatedState(bodyValue.text)
-    val toggleChecklist: (ASTNode, String) -> Unit = remember {
+    val toggleChecklist: (ASTNode, String) -> Unit = remember(bodyHistory) {
         { node, content ->
             if (latestBody == content) {
                 val current = bodyValue
                 val toggled = MarkdownDocument.toggleCheckbox(content, node)
+                bodyHistory.record(current)
                 bodyValue = current.copy(
                     text = toggled,
                     selection = TextRange(
@@ -278,6 +286,20 @@ fun TaskDetailScreen(
                     onExit()
                 },
                 actions = {
+                    if (!editing) {
+                        TohruIconButton(
+                            icon = R.drawable.ic_undo,
+                            description = stringResource(R.string.app_undo),
+                            onClick = onUndo,
+                            enabled = canUndo,
+                        )
+                        TohruIconButton(
+                            icon = R.drawable.ic_redo,
+                            description = stringResource(R.string.app_redo),
+                            onClick = onRedo,
+                            enabled = canRedo,
+                        )
+                    }
                     if (editing) {
                         TohruIconButton(
                             icon = R.drawable.ic_link,
@@ -359,8 +381,24 @@ fun TaskDetailScreen(
                 showMeta = showMeta,
                 showTitle = showTitle,
                 titleEditable = titleEditable,
-                onTitleChange = { title = it },
-                onBodyValueChange = { bodyValue = it },
+                onTitleChange = { next ->
+                    if (next != title) {
+                        titleHistory.record(title ?: "")
+                        title = next
+                    }
+                },
+                onBodyValueChange = { next ->
+                    if (next.text != bodyValue.text) {
+                        bodyHistory.record(bodyValue)
+                        bodyValue = next
+                    } else {
+                        bodyValue = next
+                    }
+                },
+                onTitleUndo = { titleHistory.undo(title ?: "")?.let { title = it } },
+                onTitleRedo = { titleHistory.redo(title ?: "")?.let { title = it } },
+                onBodyUndo = { bodyHistory.undo(bodyValue)?.let { bodyValue = it } },
+                onBodyRedo = { bodyHistory.redo(bodyValue)?.let { bodyValue = it } },
                 onBodyTextLayout = { editBodyLayout = it },
                 onOpenTaskLink = onOpenTaskLink,
                 taskExists = taskExists,
@@ -555,6 +593,10 @@ private fun DetailPage(
     titleEditable: Boolean,
     onTitleChange: (String) -> Unit,
     onBodyValueChange: (TextFieldValue) -> Unit,
+    onTitleUndo: () -> Unit,
+    onTitleRedo: () -> Unit,
+    onBodyUndo: () -> Unit,
+    onBodyRedo: () -> Unit,
     onBodyTextLayout: (TextLayoutResult) -> Unit,
     onOpenTaskLink: (String) -> Unit,
     taskExists: (String) -> Boolean,
@@ -616,6 +658,8 @@ private fun DetailPage(
                     value = title,
                     onValueChange = onTitleChange,
                     style = MaterialTheme.typography.headlineMedium,
+                    onUndo = onTitleUndo,
+                    onRedo = onTitleRedo,
                 )
             } else {
                 Text(
@@ -635,6 +679,8 @@ private fun DetailPage(
                     style = MaterialTheme.typography.bodyLarge,
                     minHeight = 240.dp,
                     onTextLayout = onBodyTextLayout,
+                    onUndo = onBodyUndo,
+                    onRedo = onBodyRedo,
                 )
             }
         } else if (body.isBlank()) {
@@ -710,13 +756,16 @@ private fun PlainField(
     style: TextStyle,
     minHeight: Dp = 0.dp,
     onTextLayout: (TextLayoutResult) -> Unit = {},
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight),
+            .heightIn(min = minHeight)
+            .historyKeys(onUndo, onRedo),
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = onTextLayout,
@@ -730,13 +779,16 @@ private fun MarkdownField(
     style: TextStyle,
     minHeight: Dp = 0.dp,
     onTextLayout: (TextLayoutResult) -> Unit = {},
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight),
+            .heightIn(min = minHeight)
+            .historyKeys(onUndo, onRedo),
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = onTextLayout,

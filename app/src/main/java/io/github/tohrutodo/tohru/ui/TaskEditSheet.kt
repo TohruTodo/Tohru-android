@@ -49,6 +49,8 @@ fun TaskEditSheet(
     var body by rememberSaveable(task.id, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(task.body, TextRange(task.body.length)))
     }
+    val titleHistory = remember(task.id) { ValueHistory<TextFieldValue>() }
+    val bodyHistory = remember(task.id) { ValueHistory<TextFieldValue>() }
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -79,7 +81,10 @@ fun TaskEditSheet(
         ) {
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = { next ->
+                    if (next.text != title.text) titleHistory.record(title)
+                    title = next
+                },
                 label = { Text(stringResource(R.string.ui_title_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -89,15 +94,27 @@ fun TaskEditSheet(
                 }),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .historyKeys(
+                        onUndo = { titleHistory.undo(title)?.let { title = it } },
+                        onRedo = { titleHistory.redo(title)?.let { title = it } },
+                    )
                     .focusRequester(titleFocus),
             )
             OutlinedTextField(
                 value = body,
-                onValueChange = { body = it },
+                onValueChange = { next ->
+                    if (next.text != body.text) bodyHistory.record(body)
+                    body = next
+                },
                 label = { Text(stringResource(R.string.ui_description_markdown)) },
                 minLines = 3,
                 maxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .historyKeys(
+                        onUndo = { bodyHistory.undo(body)?.let { body = it } },
+                        onRedo = { bodyHistory.redo(body)?.let { body = it } },
+                    ),
             )
         }
     }

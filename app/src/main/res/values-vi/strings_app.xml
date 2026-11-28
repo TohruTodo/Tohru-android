@@ -23,6 +23,7 @@
     <string name="app_archived">Đã lưu trữ</string>
     <string name="app_archived_count">Đã lưu trữ %1$d mục</string>
     <string name="app_undo">Hoàn tác</string>
+    <string name="app_redo">Làm lại</string>
     <string name="app_restored_count">Đã khôi phục %1$d mục</string>
     <string name="app_deleted_count">Đã xóa %1$d mục</string>
     <string name="app_order_reset">Đã bỏ thứ tự thủ công</string>

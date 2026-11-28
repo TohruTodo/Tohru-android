@@ -65,8 +65,9 @@ fun TohruIconButton(
     @DrawableRes icon: Int,
     description: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
-    IconButton(onClick = onClick) {
+    IconButton(onClick = onClick, enabled = enabled) {
         Icon(painter = painterResource(icon), contentDescription = description)
     }
 }

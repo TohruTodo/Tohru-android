@@ -70,6 +70,13 @@ class TaskStore(
 
     private val moveMutex = Mutex()
     private val writeMutex = Mutex()
+
+    private val undoHistory = UndoHistory()
+    private val _undoState = MutableStateFlow(UndoState())
+    val undoState: StateFlow<UndoState> = _undoState.asStateFlow()
+
+    private val historyGate = Mutex()
+    private var recorder: MutableMap<File, ByteArray?>? = null
     private data class Loaded(
         val tasks: List<Task>,
         val order: TaskOrder,
@@ -328,16 +335,17 @@ class TaskStore(
 
     // Creates or replaces one README. Segments are the folder path below
     // tasks; an empty list writes tasks/README.md.
-    suspend fun saveReadme(segments: List<String>, body: String) {
-        if (!validReadmeSegments(segments)) return
+    suspend fun saveReadme(segments: List<String>, body: String) = recorded {
+        if (!validReadmeSegments(segments)) return@recorded
         if (body.isBlank()) {
-            deleteReadme(segments)
-            return
+            deleteReadmeLocked(segments)
+            return@recorded
         }
         val target = File(tasksDir, (segments + ReadmeDoc.README_NAME).joinToString("/"))
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
                 tasksDir.mkdirs()
+                record(target)
                 AtomicFiles.writeText(target, body)
             }
         }
@@ -346,11 +354,16 @@ class TaskStore(
         notifyChanged()
     }
 
-    suspend fun deleteReadme(segments: List<String>) {
+    suspend fun deleteReadme(segments: List<String>) = recorded {
+        deleteReadmeLocked(segments)
+    }
+
+    private suspend fun deleteReadmeLocked(segments: List<String>) {
         if (!validReadmeSegments(segments)) return
         val target = File(tasksDir, (segments + ReadmeDoc.README_NAME).joinToString("/"))
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
+                record(target)
                 AtomicFiles.writeBatch(mapOf(target to null))
             }
         }
@@ -414,8 +427,8 @@ class TaskStore(
         rebuildLinks()
     }
 
-    suspend fun save(task: Task) {
-        if (task.title.isBlank()) return
+    suspend fun save(task: Task) = recorded {
+        if (task.title.isBlank()) return@recorded
         val current = _tasks.value.firstOrNull { it.id == task.id }
         if (current != null &&
             current.title == task.title &&
@@ -424,7 +437,7 @@ class TaskStore(
             current.archived == task.archived &&
             current.created == task.created
         ) {
-            return
+            return@recorded
         }
         val stamped = task.copy(updated = System.currentTimeMillis())
         try {
@@ -438,8 +451,8 @@ class TaskStore(
         }
     }
 
-    suspend fun toggle(id: String) {
-        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+    suspend fun toggle(id: String) = recorded {
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return@recorded
         val markDone = !task.done
         // Completion is not activity: keep the old timestamp so the task
         // returns to the same position when reopened.
@@ -453,9 +466,9 @@ class TaskStore(
 
     suspend fun restore(id: String) = setArchived(listOf(id), false)
 
-    suspend fun setArchived(ids: Collection<String>, archived: Boolean) {
+    suspend fun setArchived(ids: Collection<String>, archived: Boolean) = recorded {
         val targets = _tasks.value.filter { it.id in ids }
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) return@recorded
         val updated = targets.map { it.copy(archived = archived) }
         val written = writeTasks(updated)
         applyTasks(written)
@@ -464,9 +477,9 @@ class TaskStore(
 
     // Bulk done state for a selection: one write pass, then completed items
     // join the top of their done block like a single toggle.
-    suspend fun setDone(ids: Collection<String>, done: Boolean) {
+    suspend fun setDone(ids: Collection<String>, done: Boolean) = recorded {
         val targets = _tasks.value.filter { it.id in ids }
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) return@recorded
         val updated = targets.map { it.copy(done = done) }
         val written = writeTasks(updated)
         applyTasks(written)
@@ -476,11 +489,12 @@ class TaskStore(
     // Permanent removal. Callers must confirm with the user first.
     suspend fun remove(id: String) = removeAll(listOf(id))
 
-    suspend fun removeAll(ids: Collection<String>) {
-        if (ids.isEmpty()) return
+    suspend fun removeAll(ids: Collection<String>) = recorded {
+        if (ids.isEmpty()) return@recorded
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
                 val changes = ids.mapNotNull { id -> fileById[id]?.let { it to null } }.toMap()
+                changes.keys.forEach(::record)
                 AtomicFiles.writeBatch(changes)
             }
         }
@@ -490,8 +504,10 @@ class TaskStore(
 
     // Moves a node inside its own level. Levels are never mixed, so the
     // sibling list defines both the source and the target position.
-    suspend fun move(siblingKey: String, movedNodeKey: String, beforeNodeKey: String?) = moveMutex.withLock {
-        moveLocked(siblingKey, movedNodeKey, beforeNodeKey)
+    suspend fun move(siblingKey: String, movedNodeKey: String, beforeNodeKey: String?) = recorded {
+        moveMutex.withLock {
+            moveLocked(siblingKey, movedNodeKey, beforeNodeKey)
+        }
     }
 
     private suspend fun moveLocked(siblingKey: String, movedNodeKey: String, beforeNodeKey: String?) {
@@ -518,7 +534,7 @@ class TaskStore(
     }
 
     // Drops every stored position; the automatic activity sort returns.
-    suspend fun clearAllOrder() {
+    suspend fun clearAllOrder() = recorded {
         persistOrder(TaskOrder())
         notifyChanged()
     }
@@ -533,7 +549,7 @@ class TaskStore(
         TaskArchive.export(tasksDir, target)
     }
 
-    suspend fun importArchive(zip: File, mode: TaskArchive.MergeMode): Int {
+    suspend fun importArchive(zip: File, mode: TaskArchive.MergeMode): Int = recorded {
         val imported = withContext(Dispatchers.IO) { TaskArchive.read(zip) }
         val incomingTasks = imported.tasks.filter { it.title.isNotBlank() }
         val current = _tasks.value.associateBy { it.id }
@@ -560,7 +576,7 @@ class TaskStore(
             }
         }
         notifyChanged()
-        return outgoing.size
+        return@recorded outgoing.size
     }
 
     private suspend fun importReadmes(readmes: List<ReadmeDoc>, mode: TaskArchive.MergeMode) {
@@ -575,11 +591,11 @@ class TaskStore(
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
                 tasksDir.mkdirs()
-                AtomicFiles.writeBatch(
-                    incoming.associate { doc ->
-                        File(tasksDir, doc.path) to doc.body.toByteArray(Charsets.UTF_8)
-                    },
-                )
+                val changes = incoming.associate { doc ->
+                    File(tasksDir, doc.path) to doc.body.toByteArray(Charsets.UTF_8)
+                }
+                changes.keys.forEach(::record)
+                AtomicFiles.writeBatch(changes)
             }
         }
         val incomingSegments = incoming.map { it.segments }.toSet()
@@ -621,6 +637,7 @@ class TaskStore(
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
                 tasksDir.mkdirs()
+                record(orderFile)
                 AtomicFiles.writeText(orderFile, OrderFile.serialize(pruned))
             }
         }
@@ -655,6 +672,11 @@ class TaskStore(
                         old?.takeIf { it != target }?.let { changes[it] = null }
                         changes[target] = TaskFile.serialize(task).toByteArray(Charsets.UTF_8)
                     }
+                }
+                changes.keys.forEach(::record)
+                moves.forEach { (source, target) ->
+                    record(source)
+                    record(target)
                 }
                 AtomicFiles.writeBatch(changes)
                 AtomicFiles.moveBatch(moves)
@@ -743,5 +765,72 @@ class TaskStore(
         } catch (error: Throwable) {
             reportFailure(error)
         }
+    }
+
+    // Undo/redo works on the files a user action changed. Mutations are
+    // serialized while recording, so one action maps to one history entry.
+    private suspend fun <T> recorded(block: suspend () -> T): T = historyGate.withLock {
+        recorder = linkedMapOf()
+        try {
+            block()
+        } finally {
+            val before = recorder.orEmpty()
+            recorder = null
+            val entry = buildEntry(before)
+            if (entry != null) {
+                undoHistory.record(entry)
+                _undoState.value = undoHistory.state
+            }
+        }
+    }
+
+    private suspend fun buildEntry(before: Map<File, ByteArray?>): UndoEntry? =
+        withContext(Dispatchers.IO) {
+            val beforePaths = before.mapKeys { TaskFile.relativePath(tasksDir, it.key) }
+            val afterPaths = beforePaths.keys.associateWith { path ->
+                val file = File(tasksDir, path)
+                if (file.isFile) runCatching { file.readBytes() }.getOrNull() else null
+            }
+            val changed = beforePaths.any { (path, bytes) ->
+                !UndoHistory.sameBytes(bytes, afterPaths[path])
+            }
+            if (changed) UndoEntry(beforePaths, afterPaths) else null
+        }
+
+    private fun record(file: File) {
+        val current = recorder ?: return
+        if (current.containsKey(file)) return
+        current[file] = if (file.isFile) runCatching { file.readBytes() }.getOrNull() else null
+    }
+
+    suspend fun undo(): Boolean = historyGate.withLock {
+        applyHistory(undoHistory.undo()?.before)
+    }
+
+    suspend fun redo(): Boolean = historyGate.withLock {
+        applyHistory(undoHistory.redo()?.after)
+    }
+
+    fun clearHistory() {
+        undoHistory.clear()
+        _undoState.value = undoHistory.state
+    }
+
+    private suspend fun applyHistory(files: Map<String, ByteArray?>?): Boolean {
+        if (files == null) return false
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                tasksDir.mkdirs()
+                val changes = files.mapKeys { File(tasksDir, it.key) }
+                AtomicFiles.writeBatch(changes)
+                changes.keys.forEach { file ->
+                    fileCache.remove(TaskFile.relativePath(tasksDir, file))
+                }
+            }
+        }
+        _undoState.value = undoHistory.state
+        refresh()
+        notifyChanged()
+        return true
     }
 }
