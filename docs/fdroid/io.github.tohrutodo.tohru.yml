@@ -1,0 +1,28 @@
+# Template for fdroiddata/metadata/io.github.tohrutodo.tohru.yml.
+# Replace REPLACE_WITH_TAG_COMMIT before opening the merge request.
+Categories:
+  - Productivity
+License: GPL-3.0-or-later
+AuthorName: CleveTok3125
+SourceCode: https://github.com/TohruTodo/Tohru-android
+IssueTracker: https://github.com/TohruTodo/Tohru-android/issues
+RepoType: git
+Repo: https://github.com/TohruTodo/Tohru-android
+
+Builds:
+  - versionName: 1.2.0
+    versionCode: 10200
+    commit: REPLACE_WITH_TAG_COMMIT
+    gradle:
+      - yes
+    output: app/build/outputs/apk/release/tohru-*.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: version.properties|versionCode=(\d+)|.|versionName=(.+)
+CurrentVersion: 1.2.0
+CurrentVersionCode: 10200
+
+MaintainerNotes: >-
+  Builds from the tag matching version.properties. MANAGE_EXTERNAL_STORAGE is
+  used only for user-selected repository folders outside app storage.

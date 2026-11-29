@@ -222,8 +222,10 @@ keyPassword=...
 CI đọc `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` và `KEY_PASSWORD` từ
 secret trong kho mã nguồn.
 
-Thông tin phiên bản lấy từ Git. `versionName` theo tag gần nhất và `versionCode`
-theo số commit. Workflow release chạy khi push tag `v*` và xuất bản APK kèm
+Thông tin phát hành lấy từ `version.properties`: `versionName` và
+`versionCode`. Build dùng tệp này khi commit đang checkout có tag
+`v<versionName>` tương ứng; các build khác dùng phiên bản phát triển. Workflow
+release chạy khi push tag `v*`, kiểm tra tag khớp với tệp và xuất bản APK kèm
 `SHA256SUMS`.
 
 ## Tài liệu

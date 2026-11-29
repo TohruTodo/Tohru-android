@@ -40,6 +40,16 @@ jobs:
           version="$(./gradlew -q --console=plain :app:printVersionName | tail -n 1)"
           echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
 
+      - name: Check version properties
+        run: |
+          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+            expected="${GITHUB_REF_NAME#v}"
+            if [[ "$expected" != "$VERSION_NAME" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version.properties ($VERSION_NAME)"
+              exit 1
+            fi
+          fi
+
       - name: Check signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

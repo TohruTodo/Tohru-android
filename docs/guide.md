@@ -213,9 +213,11 @@ keyPassword=...
 CI reads `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and
 `KEY_PASSWORD` from repository secrets.
 
-Version metadata comes from Git. `versionName` follows the nearest tag and
-`versionCode` tracks the commit count. The release workflow runs on `v*` tags
-and publishes the APK with `SHA256SUMS`.
+Release metadata comes from `version.properties`: `versionName` and
+`versionCode`. The build uses the file when the checked-out commit has the
+matching `v<versionName>` tag; other builds use a development version. The
+release workflow runs on `v*` tags, checks the tag against the file, and
+publishes the APK with `SHA256SUMS`.
 
 ## Documentation
 

@@ -23,6 +23,7 @@ Android 8.0 (API 26) or later.
 
 - [Hướng dẫn](docs/guide.vi.md): định dạng nhiệm vụ, tính năng, đồng bộ,
   quyền và build.
+- [F-Droid](docs/fdroid.md): phiên bản, metadata cửa hàng và cách gửi.
 - [Nguyên tắc sản phẩm](https://github.com/TohruTodo/Tohru-docs): triết lý sản
   phẩm và quy tắc phát triển.
 - [Giấy phép](LICENSE): GPL-3.0-or-later.

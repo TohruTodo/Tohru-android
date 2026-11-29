@@ -22,6 +22,7 @@ Android 8.0 (API 26) or later.
 ## Documentation
 
 - [Guide](docs/guide.md): task format, features, sync, permissions, and build.
+- [F-Droid](docs/fdroid.md): versioning, store metadata, and submission.
 - [Product guidelines](https://github.com/TohruTodo/Tohru-docs): product
   philosophy and development rules.
 - [License](LICENSE): GPL-3.0-or-later.

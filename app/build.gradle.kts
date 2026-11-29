@@ -1,8 +1,9 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Git tags are the single source of truth for the app version. CI can still
-// override both values through the environment.
+// version.properties defines release versions. A build uses it only when the
+// checked-out commit carries the matching tag; CI can override both values
+// through the environment.
 fun gitOutput(vararg args: String): String? = try {
     providers.exec {
         commandLine("git", *args)
@@ -12,15 +13,23 @@ fun gitOutput(vararg args: String): String? = try {
 }
 
 val gitDescribe = gitOutput("describe", "--tags", "--always", "--dirty")
-val gitTag = gitOutput("describe", "--tags", "--abbrev=0")
+val exactTag = gitOutput("describe", "--tags", "--exact-match")
+val versionProperties = Properties().apply {
+    val file = rootProject.file("version.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+val releaseVersionName = versionProperties.getProperty("versionName")?.trim()?.takeIf(String::isNotEmpty)
+val releaseVersionCode = versionProperties.getProperty("versionCode")?.trim()?.toIntOrNull()
+val isReleaseTag = releaseVersionName != null && exactTag == "v$releaseVersionName"
 val appVersionName = System.getenv("VERSION_NAME")?.takeIf(String::isNotBlank)
-    ?: gitDescribe?.removePrefix("v")?.takeIf { gitTag != null }
+    ?: releaseVersionName?.takeIf { isReleaseTag }
     ?: buildString {
         append("0.0.0-dev+")
         append(gitOutput("rev-parse", "--short", "HEAD") ?: "unknown")
         if (gitDescribe?.endsWith("-dirty") == true) append("-dirty")
     }
 val appVersionCode = System.getenv("VERSION_CODE")?.toIntOrNull()
+    ?: releaseVersionCode?.takeIf { isReleaseTag }
     ?: gitOutput("rev-list", "--count", "HEAD")?.toIntOrNull()?.coerceAtLeast(1)
     ?: 1
 // Release files use tohru-<versionName>-<versionCode>-universal.apk. Replace
