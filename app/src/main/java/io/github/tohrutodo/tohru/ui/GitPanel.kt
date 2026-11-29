@@ -227,7 +227,7 @@ fun GitPanel(
                 TextButton(
                     onClick = onCommit,
                     enabled = !busy &&
-                        (state.dirtyFiles.isNotEmpty() || state.unpushedCommits > 0) &&
+                        state.pendingFiles > 0 &&
                         state.conflicts.isEmpty(),
                 ) {
                     Text(stringResource(R.string.git_action_commit))

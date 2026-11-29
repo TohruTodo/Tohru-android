@@ -63,6 +63,7 @@ import io.github.tohrutodo.tohru.security.CredentialVault
 import io.github.tohrutodo.tohru.store.TaskStore
 import io.github.tohrutodo.tohru.store.TaskStoreEvent
 import io.github.tohrutodo.tohru.sync.ConflictResolution
+import io.github.tohrutodo.tohru.sync.GitSnapshot
 import io.github.tohrutodo.tohru.sync.GitSync
 import io.github.tohrutodo.tohru.sync.SyncAction
 import io.github.tohrutodo.tohru.sync.SyncSettings
@@ -148,6 +149,7 @@ fun AppRoot(
     var branchToDelete by remember { mutableStateOf<String?>(null) }
     var selectionList by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var commitDialog by remember { mutableStateOf(false) }
+    var commitDialogScope by remember { mutableStateOf<GitSnapshot?>(null) }
     var pendingImport by remember { mutableStateOf<File?>(null) }
 
     val context = LocalContext.current
@@ -334,6 +336,24 @@ fun AppRoot(
     fun chooseBranch(name: String, create: Boolean = false) {
         branchDialog = false
         app.sync.chooseBranch(name, create)
+    }
+
+    fun openCommitDialog() {
+        uiScope.launch {
+            store.flushWrites()
+            val fresh = try {
+                git.snapshot()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("TohruSync", "commit scope failed", error)
+                null
+            }
+            val scope = fresh ?: gitSnapshot
+            if ((scope?.pendingFiles ?: 0) <= 0) return@launch
+            commitDialogScope = scope
+            commitDialog = true
+        }
     }
 
     fun commitNow(message: String) {
@@ -537,7 +557,7 @@ fun AppRoot(
                             lastSyncLabel = lastSyncLabel,
                             onSync = ::syncNow,
                             onChooseBranch = ::openBranches,
-                            onCommit = { commitDialog = true },
+                            onCommit = ::openCommitDialog,
                             onFetch = ::fetchNow,
                             onPull = ::pullNow,
                             onPush = ::pushNow,
@@ -764,11 +784,15 @@ fun AppRoot(
 
             if (commitDialog) {
                 CommitMessageDialog(
-                    fileCount = gitSnapshot?.pendingFiles ?: 0,
-                    fileName = gitSnapshot?.pendingFileName,
-                    onDismiss = { commitDialog = false },
+                    fileCount = commitDialogScope?.pendingFiles ?: 0,
+                    fileName = commitDialogScope?.pendingFileName,
+                    onDismiss = {
+                        commitDialog = false
+                        commitDialogScope = null
+                    },
                     onCommit = { message ->
                         commitDialog = false
+                        commitDialogScope = null
                         commitNow(message)
                     },
                 )
