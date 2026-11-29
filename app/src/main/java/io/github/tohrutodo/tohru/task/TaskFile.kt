@@ -1,8 +1,6 @@
 package io.github.tohrutodo.tohru.task
 
 import java.io.File
-import java.text.Normalizer
-import java.util.Locale
 import kotlin.random.Random
 
 data class TaskState(val done: Boolean = false, val archived: Boolean = false)
@@ -20,8 +18,6 @@ object TaskFile {
     const val DONE_DIR = "_done"
     const val ARCHIVED_DIR = "_archived"
 
-    private val nonSlug = Regex("""[^\p{L}\p{M}\p{N}]+""")
-
     fun newId(now: Long = System.currentTimeMillis()): String =
         "%d-%04d".format(now, Random.nextInt(10000))
 
@@ -29,15 +25,7 @@ object TaskFile {
     // arbitrarily long; only the path segment is capped.
     fun fileName(task: Task): String = "${task.id}_${slug(task.title)}.md"
 
-    fun slug(raw: String): String {
-        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFC)
-            .lowercase(Locale.ROOT)
-        return normalized.replace(nonSlug, "_")
-            .trim('_')
-            .take(48)
-            .trim('_')
-            .ifEmpty { "task" }
-    }
+    fun slug(raw: String): String = TaskName.slug(raw)
 
     // Path relative to the tasks directory, always with '/' separators.
     fun relativePath(task: Task): String = buildList {
@@ -77,7 +65,7 @@ object TaskFile {
     fun relativePath(tasksDir: File, file: File): String {
         val base = tasksDir.absoluteFile.toPath().normalize()
         val target = file.absoluteFile.toPath().normalize()
-        return Normalizer.normalize(base.relativize(target).toString(), Normalizer.Form.NFC)
+        return TaskName.nfc(base.relativize(target).toString())
             .replace(File.separatorChar, '/')
     }
 

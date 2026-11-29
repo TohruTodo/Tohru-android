@@ -46,15 +46,9 @@ object TaskParser {
         val match = (if (allowEmptyBody) editablePattern else pattern)
             .matchEntire(trimmed)
             ?: return ParsedTitle(null, null, trimmed)
-        val prefix = match.groupValues[1]
-            .lowercase()
-            .replace('_', ' ')
-            .replace(Regex(" +"), " ")
-            .trim()
-        val topic = match.groupValues[2]
-            .trim()
-            .lowercase()
-            .ifEmpty { null }
+        val prefix = TaskName.group(match.groupValues[1])
+            ?: return ParsedTitle(null, null, trimmed)
+        val topic = TaskName.topic(match.groupValues[2])
         val body = match.groupValues[3].trim()
         if (body.isEmpty() && !allowEmptyBody) return ParsedTitle(null, null, trimmed)
         // Reject URL/path-like shapes that happen to look like tags.
@@ -70,7 +64,7 @@ object TaskParser {
     // Builds the canonical prefix for an editable title.
     fun formatPrefix(prefix: String?, topic: String?): String? {
         val group = canonicalGroup(prefix) ?: return null
-        val cleanTopic = cleanTopic(topic)
+        val cleanTopic = TaskName.topic(topic)
         return if (cleanTopic == null) "$group:" else "$group($cleanTopic):"
     }
 
@@ -84,22 +78,9 @@ object TaskParser {
     }
 
     // Normalization for the documented title grammar; not semantic matching.
-    private fun cleanTopic(topic: String?): String? = topic
-        ?.lowercase()
-        ?.replace(Regex("""[^\p{L}\p{M}\p{N} _-]+"""), "")
-        ?.replace(Regex("""\s+"""), " ")
-        ?.trim()
-        ?.ifEmpty { null }
-
     private fun canonicalGroup(prefix: String?): String? {
-        val raw = prefix?.trim()?.lowercase() ?: return null
-        if (raw.isEmpty()) return null
-        val encoded = raw
-            .replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), "_")
-            .trim('_')
-            .ifEmpty { return null }
-        val decoded = encoded.replace('_', ' ')
-        if (decoded in inboxAliases) return null
+        val encoded = TaskName.encodeGroup(prefix) ?: return null
+        if (encoded.replace('_', ' ') in inboxAliases) return null
         return encoded
     }
 }

@@ -7,7 +7,6 @@ import org.intellij.markdown.parser.CancellationToken
 import org.intellij.markdown.parser.MarkdownParser
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.text.Normalizer
 
 // Relative Markdown task links point at another task file. IDs remain the
 // stable identity for lookups; destinations are resolved through the leaf
@@ -44,7 +43,7 @@ object TaskLinks {
             URLDecoder.decode(raw, StandardCharsets.UTF_8.name())
         }.getOrDefault(raw)
         val leaf = decoded.substringAfterLast('/')
-        val normalized = Normalizer.normalize(leaf, Normalizer.Form.NFC)
+        val normalized = TaskName.nfc(leaf)
         return normalized.takeIf { it.endsWith(".md") && it.isNotBlank() }
     }
 
