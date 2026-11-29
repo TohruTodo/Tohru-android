@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -408,18 +407,6 @@ fun MainScreen(
                         stringResource(R.string.app_manage)
                     },
                     actions = {
-                        TohruIconButton(
-                            icon = R.drawable.ic_undo,
-                            description = stringResource(R.string.app_undo),
-                            onClick = onUndo,
-                            enabled = canUndo,
-                        )
-                        TohruIconButton(
-                            icon = R.drawable.ic_redo,
-                            description = stringResource(R.string.app_redo),
-                            onClick = onRedo,
-                            enabled = canRedo,
-                        )
                         SyncTopBarButton(snapshot = gitSnapshot, busy = gitBusy, onClick = onSync)
                         TohruIconButton(
                             icon = R.drawable.ic_archive,
@@ -435,10 +422,6 @@ fun MainScreen(
                 )
             }
         },
-        floatingActionButton = {
-            if (!editMode) QuickAddButton(onClick = { showAdd = true })
-        },
-        floatingActionButtonPosition = FabPosition.End,
         bottomBar = {
             if (!editMode) {
                 NavigationBar(
@@ -546,6 +529,17 @@ fun MainScreen(
                         )
                     }
                 }
+            }
+            if (!editMode) {
+                QuickAddFab(
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    onAdd = { showAdd = true },
+                    onUndo = onUndo,
+                    onRedo = onRedo,
+                    gitBusy = gitBusy,
+                    onSync = onSync,
+                )
             }
         }
     }
