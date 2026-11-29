@@ -94,4 +94,73 @@ class TaskParserTest {
         assertEquals("inbox", TaskParser.groupKey(TaskParser.parse("plain")))
         assertEquals("aniyt", TaskParser.groupKey(TaskParser.parse("aniyt:x")))
     }
+
+    @Test fun formatKeepsPlainTitlesPlain() {
+        assertEquals("buy milk", TaskParser.format(null, null, "buy milk"))
+    }
+
+    @Test fun formatWritesGroupWithoutTopic() {
+        assertEquals("work: fix layout", TaskParser.format("work", null, "fix layout"))
+    }
+
+    @Test fun formatWritesGroupAndTopic() {
+        assertEquals("work(ui): fix layout", TaskParser.format("work", "ui", "fix layout"))
+    }
+
+    @Test fun formatEncodesGroupSpaces() {
+        val title = TaskParser.format("Nhóm Công Việc", "Chủ Đề", "Việc cần làm")
+        assertEquals("nhóm_công_việc(chủ đề): Việc cần làm", title)
+        val parsed = TaskParser.parse(title)
+        assertEquals("nhóm công việc", parsed.prefix)
+        assertEquals("chủ đề", parsed.topic)
+        assertEquals("Việc cần làm", parsed.body)
+    }
+
+    @Test fun formatDropsInboxAlias() {
+        assertEquals("buy milk", TaskParser.format("inbox", "errand", "buy milk"))
+    }
+
+    @Test fun formatDropsTopicWithoutGroup() {
+        assertEquals("buy milk", TaskParser.format(null, "errand", "buy milk"))
+    }
+
+    @Test fun formatTrimsBody() {
+        assertEquals("work: fix layout", TaskParser.format("work", null, "  fix layout  "))
+    }
+
+    @Test fun formatDropsGroupForBlankBody() {
+        assertEquals("", TaskParser.format("work", "ui", "   "))
+    }
+
+    @Test fun formatRoundTripsUnicode() {
+        val title = TaskParser.format("công việc", "chủ đề", "Việc cần làm")
+        val parsed = TaskParser.parse(title)
+        assertEquals("công việc", parsed.prefix)
+        assertEquals("chủ đề", parsed.topic)
+        assertEquals("Việc cần làm", parsed.body)
+    }
+
+    @Test fun editableTitleRecognizesPrefixWithoutBody() {
+        val group = TaskParser.parseEditable("work: ")
+        assertEquals("work", group.prefix)
+        assertNull(group.topic)
+        assertEquals("", group.body)
+
+        val topic = TaskParser.parseEditable("work(ui):")
+        assertEquals("work", topic.prefix)
+        assertEquals("ui", topic.topic)
+        assertEquals("", topic.body)
+    }
+
+    @Test fun editableTitleKeepsPlainText() {
+        val parsed = TaskParser.parseEditable("fix layout")
+        assertNull(parsed.prefix)
+        assertEquals("fix layout", parsed.body)
+    }
+
+    @Test fun formatPrefixWritesEmptyBodyPrefix() {
+        assertEquals("work:", TaskParser.formatPrefix("work", null))
+        assertEquals("work(ui):", TaskParser.formatPrefix("work", "ui"))
+        assertNull(TaskParser.formatPrefix("inbox", null))
+    }
 }

@@ -19,4 +19,5 @@
     <string name="ui_conflict_id_mismatch">id trong frontmatter không khớp tên file.</string>
     <string name="ui_detail_date_pattern">d \'tháng\' M HH:mm</string>
     <string name="ui_done">Xong</string>
+    <string name="ui_choose_topic">Chọn chủ đề</string>
 </resources>

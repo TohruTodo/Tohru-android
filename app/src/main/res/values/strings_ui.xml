@@ -19,4 +19,5 @@
     <string name="ui_conflict_id_mismatch">Frontmatter id does not match the file name.</string>
     <string name="ui_detail_date_pattern">MMM d, HH:mm</string>
     <string name="ui_done">Done</string>
+    <string name="ui_choose_topic">Choose topic</string>
 </resources>

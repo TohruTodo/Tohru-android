@@ -1,18 +1,15 @@
 package io.github.tohrutodo.tohru.ui
 
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,23 +20,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskEditor
+import io.github.tohrutodo.tohru.task.TaskParser
 
-// Quick edit card: title and description only. Everything else lives on the
-// detail screen.
 @Composable
 fun TaskEditSheet(
     task: Task,
+    prefixes: List<String>,
+    topicsByGroup: Map<String, List<String>>,
     onSave: (Task) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -53,6 +55,61 @@ fun TaskEditSheet(
     val bodyHistory = remember(task.id) { ValueHistory<TextFieldValue>() }
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
+    val parsed = remember(title.text) { TaskParser.parse(title.text) }
+    var selectedGroup by rememberSaveable(task.id) { mutableStateOf(task.parsed.prefix) }
+    var selectedTopic by rememberSaveable(task.id) { mutableStateOf(task.parsed.topic) }
+    var expandedGroup by rememberSaveable(task.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(parsed.prefix, parsed.topic) {
+        selectedGroup = parsed.prefix
+        selectedTopic = parsed.topic
+    }
+
+    fun applyTitle(group: String?, topic: String?) {
+        if (title.text.isBlank()) return
+        val next = TaskParser.format(group, topic, parsed.body)
+        if (next == title.text) return
+        titleHistory.record(title)
+        title = TextFieldValue(next, TextRange(next.length))
+    }
+
+    fun applySelection(selection: GroupTopicSelection, haptic: Boolean = false) {
+        applyTitle(selection.group, selection.topic)
+        selectedGroup = selection.group
+        selectedTopic = selection.topic
+        expandedGroup = selection.expandedGroup
+        if (haptic) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun selectGroup(group: String) {
+        applySelection(GroupTopicSelectionLogic.tapGroup(selectedGroup, selectedTopic, group))
+    }
+
+    fun expandGroup(group: String) {
+        val topics = topicsByGroup[group].orEmpty()
+        applySelection(
+            GroupTopicSelectionLogic.longPressGroup(
+                selectedGroup,
+                selectedTopic,
+                expandedGroup,
+                group,
+                topics,
+            ),
+            haptic = topics.isNotEmpty(),
+        )
+    }
+
+    fun selectTopic(topic: String) {
+        applySelection(
+            GroupTopicSelectionLogic.tapTopic(selectedGroup, selectedTopic, expandedGroup, topic),
+        )
+    }
+
+    fun closeTopicsOnFocus(focused: Boolean) {
+        if (!focused) return
+        if (selectedTopic == null || expandedGroup != selectedGroup) expandedGroup = null
+    }
 
     fun flush() {
         if (TaskEditor.needsSave(task, title.text, body.text)) {
@@ -76,13 +133,28 @@ fun TaskEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 480.dp),
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            GroupTopicChips(
+                prefixes = prefixes,
+                topicsByGroup = topicsByGroup,
+                selectedGroup = selectedGroup,
+                selectedTopic = selectedTopic,
+                expandedGroup = expandedGroup,
+                onGroupClick = ::selectGroup,
+                onGroupLongClick = ::expandGroup,
+                onTopicClick = ::selectTopic,
+            )
             OutlinedTextField(
                 value = title,
                 onValueChange = { next ->
                     if (next.text != title.text) titleHistory.record(title)
+                    val nextParsed = TaskParser.parse(next.text)
+                    if (nextParsed.prefix != parsed.prefix || nextParsed.topic != parsed.topic) {
+                        expandedGroup = null
+                    }
                     title = next
                 },
                 label = { Text(stringResource(R.string.ui_title_label)) },
@@ -98,6 +170,7 @@ fun TaskEditSheet(
                         onUndo = { titleHistory.undo(title)?.let { title = it } },
                         onRedo = { titleHistory.redo(title)?.let { title = it } },
                     )
+                    .onFocusChanged { closeTopicsOnFocus(it.isFocused) }
                     .focusRequester(titleFocus),
             )
             OutlinedTextField(
@@ -114,7 +187,8 @@ fun TaskEditSheet(
                     .historyKeys(
                         onUndo = { bodyHistory.undo(body)?.let { body = it } },
                         onRedo = { bodyHistory.redo(body)?.let { body = it } },
-                    ),
+                    )
+                    .onFocusChanged { closeTopicsOnFocus(it.isFocused) },
             )
         }
     }

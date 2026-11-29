@@ -169,6 +169,31 @@ object TaskTree {
         return rows
     }
 
+    // Topics in the order their headers render inside a group. Manual order
+    // wins, unknown topics follow the newest activity first.
+    fun orderedTopics(
+        tasks: List<Task>,
+        prefix: String,
+        order: TaskOrder = TaskOrder(),
+    ): List<String> {
+        val byTopic = tasks
+            .filterNot { it.archived }
+            .filter { it.parsed.prefix == prefix && it.parsed.topic != null }
+            .groupBy { it.parsed.topic!! }
+        if (byTopic.isEmpty()) return emptyList()
+        val stored = order.children[prefix].orEmpty()
+            .filter { it.startsWith(TaskOrder.TOPIC) }
+        val present = byTopic.keys.map(TaskOrder::topicChild)
+        return orderNodes(
+            stored = stored,
+            present = present,
+            keyOf = { node ->
+                byTopic[node.removePrefix(TaskOrder.TOPIC)].orEmpty()
+                    .maxOfOrNull { activity(it) } ?: 0L
+            },
+        ).map { it.removePrefix(TaskOrder.TOPIC) }
+    }
+
     // Prefixes in the order the tree renders them. Used by filter chips so
     // they follow the board instead of an unrelated alphabetical sort.
     fun orderedPrefixes(tasks: List<Task>, order: TaskOrder): List<String> {

@@ -883,31 +883,6 @@ private fun DocumentChip(label: String, root: Boolean) {
 }
 
 @Composable
-private fun LabelChip(
-    label: String,
-    container: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
-    icon: Int? = null,
-) {
-    Surface(color = container, contentColor = contentColor, shape = MaterialTheme.shapes.small) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (icon != null) {
-                Icon(
-                    painter = painterResource(icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
 private fun OutlineSheet(
     entries: List<OutlineEntry>,
     onPick: (OutlineEntry) -> Unit,

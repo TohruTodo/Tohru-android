@@ -390,4 +390,42 @@ class TaskTreeTest {
             TaskTree.rows(tasks).map { it.rowKey },
         )
     }
+
+    @Test fun orderedTopicsFollowStoredChildren() {
+        val tasks = listOf(
+            task("a", "p(first):x", created = 100),
+            task("b", "p(second):x", created = 300),
+            task("c", "p(third):x", created = 200),
+            task("d", "q(other):x", created = 400),
+        )
+        val order = TaskOrder(children = mapOf("p" to listOf("t:second", "t:first")))
+        assertEquals(
+            listOf("third", "second", "first"),
+            TaskTree.orderedTopics(tasks, "p", order),
+        )
+    }
+
+    @Test fun orderedTopicsUseNewestActivityWithoutStoredOrder() {
+        val tasks = listOf(
+            task("a", "p(first):x", created = 100),
+            task("b", "p(second):x", created = 300),
+            task("c", "p(third):x", created = 200),
+        )
+        assertEquals(
+            listOf("second", "third", "first"),
+            TaskTree.orderedTopics(tasks, "p"),
+        )
+    }
+
+    @Test fun orderedTopicsIncludeDoneAndSkipArchived() {
+        val tasks = listOf(
+            task("a", "p(open):x", created = 100),
+            task("b", "p(done):x", done = true, created = 200),
+            task("c", "p(archived):x", archived = true, created = 300),
+        )
+        assertEquals(
+            listOf("done", "open"),
+            TaskTree.orderedTopics(tasks, "p"),
+        )
+    }
 }

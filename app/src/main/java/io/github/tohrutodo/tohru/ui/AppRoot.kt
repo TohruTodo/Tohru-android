@@ -74,6 +74,7 @@ import io.github.tohrutodo.tohru.task.TaskSettings
 import io.github.tohrutodo.tohru.task.SelectionScope
 import io.github.tohrutodo.tohru.task.TaskSelection
 import io.github.tohrutodo.tohru.task.TaskSorting
+import io.github.tohrutodo.tohru.task.TaskTree
 import java.io.File
 
 sealed interface Screen {
@@ -181,6 +182,12 @@ fun AppRoot(
     val taskLinks by store.links.collectAsStateWithLifecycle()
     val undoState by store.undoState.collectAsStateWithLifecycle()
     val active = remember(tasks) { tasks.filterNot { it.archived } }
+    val taskPrefixes = remember(active, order, notePrefixes) {
+        TaskSorting.prefixes(active, order, notePrefixes)
+    }
+    val topicsByGroup = remember(taskPrefixes, active, order) {
+        taskPrefixes.associateWith { TaskTree.orderedTopics(active, it, order) }
+    }
     val openTaskLink: (String) -> Unit = { ref ->
         val target = taskLinks.idFor(ref)?.let { id -> tasks.firstOrNull { it.id == id } }
         if (target != null) {
@@ -468,6 +475,8 @@ fun AppRoot(
                     readmes = readmes,
                     onOpenReadme = { screen = Screen.Readme(it) },
                     order = order,
+                    prefixes = taskPrefixes,
+                    topicsByGroup = topicsByGroup,
                     query = query,
                     onQueryChange = { query = it },
                     prefixFilter = prefixFilterList.toSet(),
@@ -802,6 +811,8 @@ fun AppRoot(
             if (editingTask != null) {
                 TaskEditSheet(
                     task = editingTask,
+                    prefixes = taskPrefixes,
+                    topicsByGroup = topicsByGroup,
                     onSave = { draft -> uiScope.launch { store.save(draft) } },
                     onDismiss = { editingTaskId = null },
                 )

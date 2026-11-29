@@ -104,6 +104,8 @@ fun MainScreen(
     readmes: List<ReadmeDoc>,
     onOpenReadme: (List<String>) -> Unit,
     order: TaskOrder,
+    prefixes: List<String>,
+    topicsByGroup: Map<String, List<String>>,
     query: String,
     onQueryChange: (String) -> Unit,
     prefixFilter: Set<String>,
@@ -247,9 +249,6 @@ fun MainScreen(
     val active = remember(tasks) { tasks.filterNot { it.archived } }
     val taskActive = remember(active, notePrefixes) {
         active.filterNot { it.parsed.prefix in notePrefixes }
-    }
-    val prefixes = remember(taskActive, order, notePrefixes) {
-        TaskSorting.prefixes(taskActive, order, notePrefixes)
     }
     val stats = remember(taskActive, notePrefixes) {
         TaskStats.of(taskActive, notePrefixes)
@@ -566,6 +565,8 @@ fun MainScreen(
 
     if (showAdd) {
         QuickAddSheet(
+            prefixes = prefixes,
+            topicsByGroup = topicsByGroup,
             onDismiss = { showAdd = false },
             onSave = { title, body -> onAdd(title, body) },
         )
