@@ -19,9 +19,10 @@ enum class AppLanguage(val value: String, val tag: String?) {
 
     companion object {
         const val KEY = "app-language"
+        val DEFAULT = SYSTEM
 
         fun fromValue(value: String?): AppLanguage =
-            entries.firstOrNull { it.value == value } ?: SYSTEM
+            entries.firstOrNull { it.value == value } ?: DEFAULT
 
         fun fromPrefs(prefs: SharedPreferences): AppLanguage =
             fromValue(prefs.getString(KEY, null))

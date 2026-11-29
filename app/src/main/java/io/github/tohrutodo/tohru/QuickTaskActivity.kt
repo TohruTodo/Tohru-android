@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import io.github.tohrutodo.tohru.overlay.OverlayTaskService
+import io.github.tohrutodo.tohru.ui.AppearanceSettings
 import io.github.tohrutodo.tohru.ui.ThemeMode
 import io.github.tohrutodo.tohru.ui.TohruTheme
 
@@ -61,7 +62,7 @@ class QuickTaskActivity : ComponentActivity() {
                 }
             }
             TohruTheme(
-                dynamic = prefs.getBoolean("dynamic", true),
+                dynamic = AppearanceSettings.readDynamic(prefs),
                 mode = mode,
             ) {
                 PermissionScreen(

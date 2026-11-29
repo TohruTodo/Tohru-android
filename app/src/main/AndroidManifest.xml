@@ -39,6 +39,7 @@
             android:name=".QuickTaskActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:configChanges="locale|layoutDirection"
             android:launchMode="singleTask"
             android:taskAffinity=".quicktask"
             android:resizeableActivity="true"
@@ -55,6 +56,7 @@
         </service>
         <activity
             android:name=".MainActivity"
+            android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>

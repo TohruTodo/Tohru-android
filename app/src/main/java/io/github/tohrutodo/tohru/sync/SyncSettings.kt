@@ -26,6 +26,11 @@ internal object SyncSettings {
     const val KEY_EXPORT_KEEP = "git-export-keep"
     const val DEFAULT_AUTHOR_NAME = "Tohru"
     const val DEFAULT_AUTHOR_EMAIL = "tohru@localhost"
+    const val DEFAULT_KEEP_OVERLAY = false
+    const val DEFAULT_RECOVERY_KEEP = 20
+    const val DEFAULT_GC_ENABLED = true
+    const val DEFAULT_GC_DAYS = 7
+    const val DEFAULT_EXPORT_KEEP = 2
 
     private const val TOKEN_KEY = "git-token"
     private const val PASSPHRASE_KEY = "ssh-passphrase"
@@ -40,6 +45,10 @@ internal object SyncSettings {
     fun knownHostsFile(sshDir: File): File = File(sshDir, KNOWN_HOSTS)
 
     fun hasSshKey(sshDir: File): Boolean = sshKeyFile(sshDir).isFile
+
+    fun clearSshKey(sshDir: File) {
+        sshKeyFile(sshDir).delete()
+    }
 
     fun readInboxPrefixes(prefs: SharedPreferences): Set<String> =
         prefs.getString(KEY_INBOX_PREFIXES, null)
@@ -62,16 +71,18 @@ internal object SyncSettings {
         }
     }
 
+    fun defaultRepoPath(filesDir: File): File = File(filesDir, "repo")
+
     fun readRepoPath(prefs: SharedPreferences, filesDir: File): String =
         prefs.getString(KEY_REPO_PATH, null)?.takeIf { it.isNotBlank() }
-            ?: File(filesDir, "repo").absolutePath
+            ?: defaultRepoPath(filesDir).absolutePath
 
     fun saveRepoPath(prefs: SharedPreferences, path: String) {
         prefs.edit { putString(KEY_REPO_PATH, path.trim()) }
     }
 
     fun readKeepOverlay(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_KEEP_OVERLAY, false)
+        prefs.getBoolean(KEY_KEEP_OVERLAY, DEFAULT_KEEP_OVERLAY)
 
     fun saveKeepOverlay(prefs: SharedPreferences, keep: Boolean) {
         prefs.edit { putBoolean(KEY_KEEP_OVERLAY, keep) }
@@ -84,10 +95,10 @@ internal object SyncSettings {
         prefs.getString(KEY_AUTHOR_EMAIL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_AUTHOR_EMAIL
 
     fun readMaintenance(prefs: SharedPreferences): GitMaintenance = GitMaintenance(
-        recoveryKeep = prefs.getInt(KEY_RECOVERY_KEEP, 20).coerceAtLeast(1),
-        gcEnabled = prefs.getBoolean(KEY_GC_ENABLED, true),
-        gcIntervalDays = prefs.getInt(KEY_GC_DAYS, 7).coerceAtLeast(1),
-        exportKeep = prefs.getInt(KEY_EXPORT_KEEP, 2).coerceAtLeast(1),
+        recoveryKeep = prefs.getInt(KEY_RECOVERY_KEEP, DEFAULT_RECOVERY_KEEP).coerceAtLeast(1),
+        gcEnabled = prefs.getBoolean(KEY_GC_ENABLED, DEFAULT_GC_ENABLED),
+        gcIntervalDays = prefs.getInt(KEY_GC_DAYS, DEFAULT_GC_DAYS).coerceAtLeast(1),
+        exportKeep = prefs.getInt(KEY_EXPORT_KEEP, DEFAULT_EXPORT_KEEP).coerceAtLeast(1),
     )
 
     fun saveMaintenance(prefs: SharedPreferences, config: GitMaintenance) {

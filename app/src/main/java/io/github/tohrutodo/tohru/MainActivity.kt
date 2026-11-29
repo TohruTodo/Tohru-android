@@ -13,8 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
-import androidx.core.content.edit
 import androidx.core.view.WindowCompat
+import io.github.tohrutodo.tohru.ui.AppearanceSettings
 import io.github.tohrutodo.tohru.ui.AppRoot
 import io.github.tohrutodo.tohru.ui.HapticGate
 import io.github.tohrutodo.tohru.ui.ThemeMode
@@ -37,9 +37,9 @@ class MainActivity : ComponentActivity() {
         val store = app.store
         stopOverlay()
         setContent {
-            var dynamic by remember { mutableStateOf(prefs.getBoolean("dynamic", true)) }
+            var dynamic by remember { mutableStateOf(AppearanceSettings.readDynamic(prefs)) }
             var themeMode by remember { mutableStateOf(ThemeMode.fromPrefs(prefs)) }
-            var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
+            var haptics by remember { mutableStateOf(AppearanceSettings.readHaptics(prefs)) }
             val view = LocalView.current
             val darkTheme = themeMode.isDark(isSystemInDarkTheme())
             SideEffect {
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                         dynamic = dynamic,
                         onDynamicChange = { enabled ->
                             dynamic = enabled
-                            prefs.edit { putBoolean("dynamic", enabled) }
+                            AppearanceSettings.saveDynamic(prefs, enabled)
                         },
                         themeMode = themeMode,
                         onThemeModeChange = { mode ->
@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                         haptics = haptics,
                         onHapticsChange = { enabled ->
                             haptics = enabled
-                            prefs.edit { putBoolean("haptics", enabled) }
+                            AppearanceSettings.saveHaptics(prefs, enabled)
                         },
                     )
                 }

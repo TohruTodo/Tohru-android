@@ -62,4 +62,11 @@
     <string name="settings_theme_dark">Tối</string>
     <string name="settings_theme_system">Hệ thống</string>
     <string name="settings_theme_black">Đen</string>
+    <string name="settings_reset">Đặt lại mặc định</string>
+    <string name="settings_reset_title">Đặt lại cài đặt?</string>
+    <string name="settings_reset_value">Thao tác này xoá giá trị đã lưu.</string>
+    <string name="settings_reset_repo">Đường dẫn kho trở về mặc định.</string>
+    <string name="settings_reset_remote">Đường dẫn remote sẽ bị xoá.</string>
+    <string name="settings_reset_ssh">Thao tác này xoá SSH key đã lưu.</string>
+    <string name="settings_reset_confirm">Đặt lại</string>
 </resources>

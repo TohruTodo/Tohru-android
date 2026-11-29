@@ -46,9 +46,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -60,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -148,13 +151,31 @@ fun SettingsScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
     }
+    val defaultRepo = remember { SyncSettings.defaultRepoPath(context.filesDir).absolutePath }
+    val defaultNote = remember { TaskSettings.encode(setOf(TaskSettings.DEFAULT_NOTE)) }
+    val defaultInbox = remember { TaskSettings.encode(setOf(TaskSettings.DEFAULT_INBOX)) }
+    var pendingReset by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingResetMessage by remember { mutableIntStateOf(R.string.settings_reset_value) }
+
+    fun requestReset(message: Int, action: () -> Unit) {
+        pendingResetMessage = message
+        pendingReset = action
+    }
+
+    @Suppress("DEPRECATION")
+    fun applyLanguage(next: AppLanguage) {
+        AppLocale.apply(context, next)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            context.findActivity()?.let { activity ->
+                activity.recreate()
+                activity.overridePendingTransition(0, 0)
+            }
+        }
+    }
 
     fun changeLanguage(next: AppLanguage) {
         language = next
-        AppLocale.apply(context, next)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            context.findActivity()?.recreate()
-        }
+        applyLanguage(next)
     }
 
     fun saveConfig() {
@@ -220,6 +241,23 @@ fun SettingsScreen(
         repoHint = if (previous == path) null else resources.getString(R.string.settings_repo_restart)
     }
 
+    fun resetNotePrefixes() {
+        noteDraft = defaultNote
+        scheduleSave()
+    }
+
+    fun resetInboxPrefixes() {
+        inboxDraft = defaultInbox
+        scheduleSave()
+    }
+
+    fun resetSshKey() {
+        SyncSettings.clearSshKey(sshDir)
+        sshKey = ""
+        hasSshKey = false
+        scheduleSave()
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         flushSave()
         saveRepo()
@@ -278,10 +316,7 @@ fun SettingsScreen(
         onDynamicChange(backup.dynamic)
         onThemeModeChange(ThemeMode.fromValue(backup.themeMode))
         onHapticsChange(backup.haptics)
-        AppLocale.apply(context, language)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            context.findActivity()?.recreate()
-        }
+        applyLanguage(language)
     }
 
     val backupExporter = rememberLauncherForActivityResult(
@@ -333,9 +368,9 @@ fun SettingsScreen(
     var appearanceExpanded by rememberSaveable { mutableStateOf(true) }
     var taskExpanded by rememberSaveable { mutableStateOf(true) }
     var syncExpanded by rememberSaveable { mutableStateOf(true) }
-    var backupExpanded by rememberSaveable { mutableStateOf(false) }
+    var backupExpanded by rememberSaveable { mutableStateOf(true) }
     var debugExpanded by rememberSaveable { mutableStateOf(true) }
-    var aboutExpanded by rememberSaveable { mutableStateOf(false) }
+    var aboutExpanded by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -370,10 +405,24 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.settings_dynamic_color), style = MaterialTheme.typography.bodyLarge)
-                    Switch(checked = dynamic, onCheckedChange = onDynamicChange)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsResetButton(dynamic != AppearanceSettings.DEFAULT_DYNAMIC) {
+                            onDynamicChange(AppearanceSettings.DEFAULT_DYNAMIC)
+                        }
+                        Switch(checked = dynamic, onCheckedChange = onDynamicChange)
+                    }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(stringResource(R.string.language_title), style = MaterialTheme.typography.bodyLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.language_title), style = MaterialTheme.typography.bodyLarge)
+                    SettingsResetButton(language != AppLanguage.DEFAULT) {
+                        changeLanguage(AppLanguage.DEFAULT)
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LanguageChip(stringResource(R.string.language_system), language == AppLanguage.SYSTEM) {
@@ -387,7 +436,16 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(stringResource(R.string.settings_display_mode), style = MaterialTheme.typography.bodyLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.settings_display_mode), style = MaterialTheme.typography.bodyLarge)
+                    SettingsResetButton(themeMode != ThemeMode.DEFAULT) {
+                        onThemeModeChange(ThemeMode.DEFAULT)
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 ThemeModePicker(mode = themeMode, onModeChange = onThemeModeChange)
                 Spacer(modifier = Modifier.height(10.dp))
@@ -397,7 +455,12 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.settings_haptics), style = MaterialTheme.typography.bodyLarge)
-                    Switch(checked = haptics, onCheckedChange = onHapticsChange)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsResetButton(haptics != AppearanceSettings.DEFAULT_HAPTICS) {
+                            onHapticsChange(AppearanceSettings.DEFAULT_HAPTICS)
+                        }
+                        Switch(checked = haptics, onCheckedChange = onHapticsChange)
+                    }
                 }
             }
 
@@ -413,6 +476,9 @@ fun SettingsScreen(
                         onValueChange = { noteDraft = it; scheduleSave() },
                         label = { Text(stringResource(R.string.settings_note_prefix_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            SettingsResetButton(noteDraft != defaultNote) { resetNotePrefixes() }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
@@ -425,6 +491,9 @@ fun SettingsScreen(
                         onValueChange = { inboxDraft = it; scheduleSave() },
                         label = { Text(stringResource(R.string.settings_inbox_prefix_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            SettingsResetButton(inboxDraft != defaultInbox) { resetInboxPrefixes() }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
@@ -445,7 +514,13 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = keepOverlay, onCheckedChange = { keepOverlay = it })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SettingsResetButton(keepOverlay != SyncSettings.DEFAULT_KEEP_OVERLAY) {
+                                keepOverlay = SyncSettings.DEFAULT_KEEP_OVERLAY
+                                scheduleSave()
+                            }
+                            Switch(checked = keepOverlay, onCheckedChange = { keepOverlay = it })
+                        }
                     }
                     SettingsGroup(stringResource(R.string.settings_group_sort))
                     TextButton(
@@ -475,6 +550,14 @@ fun SettingsScreen(
                         onValueChange = { remote = it; scheduleSave() },
                         label = { Text(stringResource(R.string.settings_remote_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            SettingsResetButton(remote.isNotBlank()) {
+                                requestReset(R.string.settings_reset_remote) {
+                                    remote = ""
+                                    scheduleSave()
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -482,6 +565,12 @@ fun SettingsScreen(
                         onValueChange = { username = it; scheduleSave() },
                         label = { Text(stringResource(R.string.settings_username_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            SettingsResetButton(username.isNotBlank()) {
+                                username = ""
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -490,6 +579,14 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_token_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
+                        trailingIcon = {
+                            SettingsResetButton(token.isNotBlank()) {
+                                requestReset(R.string.settings_reset_value) {
+                                    token = ""
+                                    scheduleSave()
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -505,6 +602,11 @@ fun SettingsScreen(
                             autoCorrectEnabled = false,
                             keyboardType = KeyboardType.Password,
                         ),
+                        trailingIcon = {
+                            SettingsResetButton(sshKey.isNotBlank() || hasSshKey) {
+                                requestReset(R.string.settings_reset_ssh) { resetSshKey() }
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { state ->
@@ -517,6 +619,14 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_ssh_passphrase_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
+                        trailingIcon = {
+                            SettingsResetButton(sshPassphrase.isNotBlank()) {
+                                requestReset(R.string.settings_reset_value) {
+                                    sshPassphrase = ""
+                                    scheduleSave()
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
@@ -531,6 +641,12 @@ fun SettingsScreen(
                         onValueChange = { authorName = it; scheduleSave() },
                         label = { Text(stringResource(R.string.settings_author_name_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            SettingsResetButton(authorName.trim() != SyncSettings.DEFAULT_AUTHOR_NAME) {
+                                authorName = SyncSettings.DEFAULT_AUTHOR_NAME
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -539,6 +655,12 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_author_email_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        trailingIcon = {
+                            SettingsResetButton(authorEmail.trim() != SyncSettings.DEFAULT_AUTHOR_EMAIL) {
+                                authorEmail = SyncSettings.DEFAULT_AUTHOR_EMAIL
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -556,6 +678,11 @@ fun SettingsScreen(
                         supportingText = (repoError ?: repoHint)?.let { { Text(it) } },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { saveRepo() }),
+                        trailingIcon = {
+                            SettingsResetButton(repoDraft.trim() != defaultRepo) {
+                                requestReset(R.string.settings_reset_repo) { saveRepo(defaultRepo) }
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { state -> if (!state.isFocused) saveRepo() },
@@ -592,11 +719,21 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_recovery_keep_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            SettingsResetButton(recoveryKeep != SyncSettings.DEFAULT_RECOVERY_KEEP.toString()) {
+                                recoveryKeep = SyncSettings.DEFAULT_RECOVERY_KEEP.toString()
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.settings_gc_auto), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.width(8.dp))
+                        SettingsResetButton(gcEnabled != SyncSettings.DEFAULT_GC_ENABLED) {
+                            gcEnabled = SyncSettings.DEFAULT_GC_ENABLED
+                            scheduleSave()
+                        }
                         Switch(checked = gcEnabled, onCheckedChange = { gcEnabled = it; scheduleSave() })
                     }
                     OutlinedTextField(
@@ -605,6 +742,12 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_gc_interval_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            SettingsResetButton(gcDays != SyncSettings.DEFAULT_GC_DAYS.toString()) {
+                                gcDays = SyncSettings.DEFAULT_GC_DAYS.toString()
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -613,6 +756,12 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_export_keep_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            SettingsResetButton(exportKeep != SyncSettings.DEFAULT_EXPORT_KEEP.toString()) {
+                                exportKeep = SyncSettings.DEFAULT_EXPORT_KEEP.toString()
+                                scheduleSave()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -722,9 +871,42 @@ fun SettingsScreen(
                 }
             }
         }
+        pendingReset?.let { action ->
+            AlertDialog(
+                onDismissRequest = { pendingReset = null },
+                title = { Text(stringResource(R.string.settings_reset_title)) },
+                text = { Text(stringResource(pendingResetMessage)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingReset = null
+                            action()
+                        },
+                    ) { Text(stringResource(R.string.settings_reset_confirm)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingReset = null }) {
+                        Text(stringResource(R.string.app_cancel_alt))
+                    }
+                },
+            )
+        }
     }
+}
 
-
+@Composable
+private fun SettingsResetButton(visible: Boolean, onClick: () -> Unit) {
+    if (!visible) {
+        Spacer(Modifier.size(48.dp))
+        return
+    }
+    IconButton(onClick = onClick) {
+        Icon(
+            painter = painterResource(R.drawable.ic_history),
+            contentDescription = stringResource(R.string.settings_reset),
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 @Composable

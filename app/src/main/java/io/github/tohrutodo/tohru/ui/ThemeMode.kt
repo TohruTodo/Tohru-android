@@ -17,9 +17,10 @@ enum class ThemeMode {
 
     companion object {
         const val KEY = "theme-mode"
+        val DEFAULT = SYSTEM
 
         fun fromValue(value: String?): ThemeMode =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: SYSTEM
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: DEFAULT
 
         fun fromPrefs(prefs: SharedPreferences): ThemeMode =
             fromValue(prefs.getString(KEY, null))

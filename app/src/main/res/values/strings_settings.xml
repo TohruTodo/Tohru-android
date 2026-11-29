@@ -62,4 +62,11 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_black">Black</string>
+    <string name="settings_reset">Reset to default</string>
+    <string name="settings_reset_title">Reset setting?</string>
+    <string name="settings_reset_value">This removes the stored value.</string>
+    <string name="settings_reset_repo">The repository path returns to the default.</string>
+    <string name="settings_reset_remote">The remote URL will be cleared.</string>
+    <string name="settings_reset_ssh">This deletes the stored SSH key.</string>
+    <string name="settings_reset_confirm">Reset</string>
 </resources>
