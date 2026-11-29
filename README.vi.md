@@ -19,6 +19,27 @@ Android 8.0 (API 26) or later.
 </div>
 <!-- markdownlint-enable MD033 MD041 MD013 -->
 
+## Giới thiệu
+
+Tohru là ứng dụng quản lý task nhanh, lưu bằng tệp Markdown và Git.
+
+Nhóm và chủ đề tương ứng với thư mục; trạng thái task đi theo cấu trúc tệp.
+Mỗi lần lưu tạo một commit cục bộ. Bạn chủ động fetch, pull, push hoặc sync
+với bất kỳ remote Git nào.
+
+### Tính năng
+
+- Nhóm, chủ đề, thư mục hoàn thành và lưu trữ
+- Mô tả Markdown, checklist và liên kết task tương đối
+- Thêm nhanh và bảng task nhanh trên ứng dụng khác
+- Tìm kiếm, lọc theo nhóm, sắp xếp thủ công
+- Commit cục bộ và fetch, pull, push, sync thủ công
+- Xử lý xung đột, giữ lại cả hai phía
+- Nhập và xuất ZIP
+- Sao lưu cài đặt, không gồm thông tin đăng nhập và đường dẫn kho
+
+Dữ liệu nằm trong tệp thường. Không cần tài khoản hay máy chủ riêng.
+
 ## Tài liệu
 
 - [Hướng dẫn](docs/guide.vi.md): định dạng nhiệm vụ, tính năng, đồng bộ,

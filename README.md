@@ -19,6 +19,27 @@ Android 8.0 (API 26) or later.
 </div>
 <!-- markdownlint-enable MD033 MD041 MD013 -->
 
+## About
+
+Tohru is a fast, file-based task manager built around Markdown and Git.
+
+Groups and topics map to folders, and task state follows the filesystem.
+Every save becomes a local commit. Sync explicitly with any Git remote when
+you choose to.
+
+### Features
+
+- Groups, topics, done and archive folders
+- Markdown descriptions, checklists, and relative task links
+- Quick add and a quick task overlay
+- Search, group filters, manual ordering
+- Local commits and explicit Git fetch, pull, push, and sync
+- Conflict handling with both sides preserved
+- ZIP import and export
+- Settings backup without credentials or repository paths
+
+Data stays in plain files. No account or proprietary server is required.
+
 ## Documentation
 
 - [Guide](docs/guide.md): task format, features, sync, permissions, and build.
