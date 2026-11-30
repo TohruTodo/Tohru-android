@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.tohrutodo.tohru.AppLanguage
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.TohruApp
 import io.github.tohrutodo.tohru.security.CredentialVault
@@ -135,6 +136,8 @@ fun AppRoot(
     onThemeModeChange: (ThemeMode) -> Unit,
     haptics: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
 ) {
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Main) }
     var page by rememberSaveable { mutableIntStateOf(PAGE_TASKS) }
@@ -655,6 +658,8 @@ fun AppRoot(
                     onThemeModeChange = onThemeModeChange,
                     haptics = haptics,
                     onHapticsChange = onHapticsChange,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
                     snackbar = snackbar,
                     onResetOrder = {
                         uiScope.launch {

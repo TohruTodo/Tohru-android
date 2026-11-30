@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import io.github.tohrutodo.tohru.overlay.OverlayTaskService
 import io.github.tohrutodo.tohru.ui.AppearanceSettings
+import io.github.tohrutodo.tohru.ui.LocalizedApp
 import io.github.tohrutodo.tohru.ui.ThemeMode
 import io.github.tohrutodo.tohru.ui.TohruTheme
 
@@ -61,21 +62,23 @@ class QuickTaskActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            TohruTheme(
-                dynamic = AppearanceSettings.readDynamic(prefs),
-                mode = mode,
-            ) {
-                PermissionScreen(
-                    onGrant = {
-                        startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:$packageName"),
-                            ),
-                        )
-                    },
-                    onClose = ::finish,
-                )
+            LocalizedApp(AppLanguage.fromPrefs(prefs)) {
+                TohruTheme(
+                    dynamic = AppearanceSettings.readDynamic(prefs),
+                    mode = mode,
+                ) {
+                    PermissionScreen(
+                        onGrant = {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:$packageName"),
+                                ),
+                            )
+                        },
+                        onClose = ::finish,
+                    )
+                }
             }
         }
     }

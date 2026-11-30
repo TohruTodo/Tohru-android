@@ -1,9 +1,7 @@
 package io.github.tohrutodo.tohru
 
-import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.Build
@@ -45,13 +43,12 @@ object AppLocale {
         return base.createConfigurationContext(config)
     }
 
+    // Only persist the choice. The per-app locale is applied by sync() when
+    // the app leaves the foreground or on the next process start, so changing
+    // language never recreates the visible activity.
     fun apply(context: Context, language: AppLanguage) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit { putString(AppLanguage.KEY, language.value) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSystemService(LocaleManager::class.java)?.applicationLocales =
-                language.tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
-        }
     }
 
     // Android 13+ stores per-app locales in the system, outside the app data.
@@ -69,8 +66,3 @@ object AppLocale {
     internal fun needsOverride(currentTags: String, language: AppLanguage): Boolean =
         currentTags != language.tag.orEmpty()
 }
-
-fun Context.findActivity(): Activity? =
-    generateSequence(this) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<Activity>()
-        .firstOrNull()

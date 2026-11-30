@@ -35,10 +35,12 @@ import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import io.github.tohrutodo.tohru.AppLanguage
 import io.github.tohrutodo.tohru.MainActivity
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.TohruApp
 import io.github.tohrutodo.tohru.sync.SyncSettings
+import io.github.tohrutodo.tohru.ui.LocalizedApp
 import io.github.tohrutodo.tohru.ui.OverlayTaskScreen
 import io.github.tohrutodo.tohru.ui.ThemeMode
 import io.github.tohrutodo.tohru.ui.TohruTheme
@@ -132,11 +134,13 @@ class OverlayTaskService : Service(),
             setViewTreeViewModelStoreOwner(this@OverlayTaskService)
             setViewTreeOnBackPressedDispatcherOwner(this@OverlayTaskService)
             setContent {
-                TohruTheme(
-                    dynamic = app.prefs.getBoolean("dynamic", true),
-                    mode = ThemeMode.fromPrefs(app.prefs),
-                ) {
-                    OverlayTaskScreen(app = app, onClose = { stopSelf() })
+                LocalizedApp(AppLanguage.fromPrefs(app.prefs)) {
+                    TohruTheme(
+                        dynamic = app.prefs.getBoolean("dynamic", true),
+                        mode = ThemeMode.fromPrefs(app.prefs),
+                    ) {
+                        OverlayTaskScreen(app = app, onClose = { stopSelf() })
+                    }
                 }
             }
         }

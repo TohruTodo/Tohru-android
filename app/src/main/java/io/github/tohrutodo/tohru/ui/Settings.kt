@@ -8,9 +8,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.tohrutodo.tohru.AppLanguage
-import io.github.tohrutodo.tohru.AppLocale
 import io.github.tohrutodo.tohru.backup.SettingsBackup
-import io.github.tohrutodo.tohru.findActivity
 import io.github.tohrutodo.tohru.debug.Diagnostics
 import android.net.Uri
 import android.os.Build
@@ -109,6 +107,8 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     haptics: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     snackbar: SnackbarHostState,
     onResetOrder: () -> Unit,
     inboxPrefixes: Set<String>,
@@ -141,7 +141,6 @@ fun SettingsScreen(
     var repoDraft by remember { mutableStateOf(SyncSettings.readRepoPath(prefs, context.filesDir)) }
     var repoError by remember { mutableStateOf<String?>(null) }
     var keepOverlay by remember { mutableStateOf(SyncSettings.readKeepOverlay(prefs)) }
-    var language by remember { mutableStateOf(AppLanguage.fromPrefs(prefs)) }
     var repoHint by remember { mutableStateOf<String?>(null) }
     val uiScope = rememberCoroutineScope()
     var saveJob by remember { mutableStateOf<Job?>(null) }
@@ -160,22 +159,6 @@ fun SettingsScreen(
     fun requestReset(message: Int, action: () -> Unit) {
         pendingResetMessage = message
         pendingReset = action
-    }
-
-    @Suppress("DEPRECATION")
-    fun applyLanguage(next: AppLanguage) {
-        AppLocale.apply(context, next)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            context.findActivity()?.let { activity ->
-                activity.recreate()
-                activity.overridePendingTransition(0, 0)
-            }
-        }
-    }
-
-    fun changeLanguage(next: AppLanguage) {
-        language = next
-        applyLanguage(next)
     }
 
     fun saveConfig() {
@@ -308,7 +291,7 @@ fun SettingsScreen(
         gcEnabled = backup.gcEnabled
         gcDays = backup.gcIntervalDays.toString()
         exportKeep = backup.exportKeep.toString()
-        language = AppLanguage.fromValue(backup.language)
+        onLanguageChange(AppLanguage.fromValue(backup.language))
         onTaskConfigChange(
             TaskSettings.parseList(backup.inboxPrefixes),
             TaskSettings.parseList(backup.notePrefixes),
@@ -316,7 +299,6 @@ fun SettingsScreen(
         onDynamicChange(backup.dynamic)
         onThemeModeChange(ThemeMode.fromValue(backup.themeMode))
         onHapticsChange(backup.haptics)
-        applyLanguage(language)
     }
 
     val backupExporter = rememberLauncherForActivityResult(
@@ -420,19 +402,19 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.language_title), style = MaterialTheme.typography.bodyLarge)
                     SettingsResetButton(language != AppLanguage.DEFAULT) {
-                        changeLanguage(AppLanguage.DEFAULT)
+                        onLanguageChange(AppLanguage.DEFAULT)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LanguageChip(stringResource(R.string.language_system), language == AppLanguage.SYSTEM) {
-                        changeLanguage(AppLanguage.SYSTEM)
+                        onLanguageChange(AppLanguage.SYSTEM)
                     }
                     LanguageChip(stringResource(R.string.language_vietnamese), language == AppLanguage.VIETNAMESE) {
-                        changeLanguage(AppLanguage.VIETNAMESE)
+                        onLanguageChange(AppLanguage.VIETNAMESE)
                     }
                     LanguageChip(stringResource(R.string.language_english), language == AppLanguage.ENGLISH) {
-                        changeLanguage(AppLanguage.ENGLISH)
+                        onLanguageChange(AppLanguage.ENGLISH)
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))

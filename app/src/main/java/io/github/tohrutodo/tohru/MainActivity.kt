@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import io.github.tohrutodo.tohru.ui.AppearanceSettings
 import io.github.tohrutodo.tohru.ui.AppRoot
 import io.github.tohrutodo.tohru.ui.HapticGate
+import io.github.tohrutodo.tohru.ui.LocalizedApp
 import io.github.tohrutodo.tohru.ui.ThemeMode
 import io.github.tohrutodo.tohru.overlay.OverlayTaskService
 import io.github.tohrutodo.tohru.ui.ProvideNow
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
             var dynamic by remember { mutableStateOf(AppearanceSettings.readDynamic(prefs)) }
             var themeMode by remember { mutableStateOf(ThemeMode.fromPrefs(prefs)) }
             var haptics by remember { mutableStateOf(AppearanceSettings.readHaptics(prefs)) }
+            var language by remember { mutableStateOf(AppLanguage.fromPrefs(prefs)) }
             val view = LocalView.current
             val darkTheme = themeMode.isDark(isSystemInDarkTheme())
             SideEffect {
@@ -48,33 +50,45 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            HapticGate(enabled = haptics) {
-                ProvideNow {
-                    AppRoot(
-                        app = app,
-                        store = store,
-                        git = git,
-                        prompter = prompter,
-                        vault = vault,
-                        dynamic = dynamic,
-                        onDynamicChange = { enabled ->
-                            dynamic = enabled
-                            AppearanceSettings.saveDynamic(prefs, enabled)
-                        },
-                        themeMode = themeMode,
-                        onThemeModeChange = { mode ->
-                            themeMode = mode
-                            ThemeMode.save(prefs, mode)
-                        },
-                        haptics = haptics,
-                        onHapticsChange = { enabled ->
-                            haptics = enabled
-                            AppearanceSettings.saveHaptics(prefs, enabled)
-                        },
-                    )
+            LocalizedApp(language) {
+                HapticGate(enabled = haptics) {
+                    ProvideNow {
+                        AppRoot(
+                            app = app,
+                            store = store,
+                            git = git,
+                            prompter = prompter,
+                            vault = vault,
+                            dynamic = dynamic,
+                            onDynamicChange = { enabled ->
+                                dynamic = enabled
+                                AppearanceSettings.saveDynamic(prefs, enabled)
+                            },
+                            themeMode = themeMode,
+                            onThemeModeChange = { mode ->
+                                themeMode = mode
+                                ThemeMode.save(prefs, mode)
+                            },
+                            haptics = haptics,
+                            onHapticsChange = { enabled ->
+                                haptics = enabled
+                                AppearanceSettings.saveHaptics(prefs, enabled)
+                            },
+                            language = language,
+                            onLanguageChange = { next ->
+                                language = next
+                                AppLocale.apply(this@MainActivity, next)
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLocale.sync(this)
     }
 
     override fun onNewIntent(intent: Intent) {
