@@ -40,6 +40,26 @@ với bất kỳ remote Git nào.
 
 Dữ liệu nằm trong tệp thường. Không cần tài khoản hay máy chủ riêng.
 
+## Ảnh chụp màn hình
+
+<!-- markdownlint-disable MD033 MD013 -->
+<p>
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/01-board.png" alt="Bảng nhiệm vụ" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/02-task-detail.png" alt="Chi tiết nhiệm vụ" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/03-git.png" alt="Bảng Git" height="360">
+</p>
+<p>
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/04-history.png" alt="Lịch sử Git" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/05-archive.png" alt="Lưu trữ" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/06-settings.png" alt="Cài đặt" height="360">
+</p>
+<p>
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/07-board-dark.png" alt="Bảng nhiệm vụ ở chế độ tối" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/08-task-detail-dark.png" alt="Chi tiết nhiệm vụ ở chế độ tối" height="360">
+<img src="fastlane/metadata/android/vi/images/phoneScreenshots/09-git-dark.png" alt="Bảng Git ở chế độ tối" height="360">
+</p>
+<!-- markdownlint-enable MD033 MD013 -->
+
 ## Tài liệu
 
 - [Hướng dẫn](docs/guide.vi.md): định dạng nhiệm vụ, tính năng, đồng bộ,

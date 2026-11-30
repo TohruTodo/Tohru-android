@@ -40,6 +40,26 @@ you choose to.
 
 Data stays in plain files. No account or proprietary server is required.
 
+## Screenshots
+
+<!-- markdownlint-disable MD033 MD013 -->
+<p>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-board.png" alt="Task board" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-task-detail.png" alt="Task detail" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-git.png" alt="Git panel" height="360">
+</p>
+<p>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-history.png" alt="Git history" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-archive.png" alt="Archive" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06-settings.png" alt="Settings" height="360">
+</p>
+<p>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07-board-dark.png" alt="Task board in dark mode" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08-task-detail-dark.png" alt="Task detail in dark mode" height="360">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09-git-dark.png" alt="Git panel in dark mode" height="360">
+</p>
+<!-- markdownlint-enable MD033 MD013 -->
+
 ## Documentation
 
 - [Guide](docs/guide.md): task format, features, sync, permissions, and build.
