@@ -222,12 +222,25 @@ fun TaskDetailScreen(
     }
 
     // The task list loads asynchronously, so the draft fills in once the
-    // stored copy arrives and never overwrites later typing.
+    // stored copy arrives. Undo, redo and sync can replace the stored copy
+    // later; adopt that content while the draft is clean.
+    var syncedTask by remember(taskId) { mutableStateOf(task) }
     LaunchedEffect(taskId, task) {
-        if (task != null && title == null) {
-            title = task.title
-            bodyValue = TextFieldValue(task.body, TextRange(task.body.length))
+        val next = task ?: return@LaunchedEffect
+        if (title == null) {
+            title = next.title
+            bodyValue = TextFieldValue(next.body, TextRange(next.body.length))
+            syncedTask = next
+            return@LaunchedEffect
         }
+        val previous = syncedTask
+        if (TaskEditor.shouldAdoptExternal(previous, next, title.orEmpty(), bodyValue.text)) {
+            title = next.title
+            bodyValue = TextFieldValue(next.body, TextRange(next.body.length))
+            titleHistory.clear()
+            bodyHistory.clear()
+        }
+        syncedTask = next
     }
 
     val commit: () -> Unit = {

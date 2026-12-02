@@ -38,6 +38,15 @@ class TaskEditorTest {
         assertTrue(TaskEditor.shouldSave(loaded, "a2", "b", false))
     }
 
+    @Test fun adoptExternalOnlyWhenDraftMatchesPreviousCopy() {
+        val previous = Task(id = "x", title = "a", body = "b")
+        val next = previous.copy(title = "a2", body = "b2")
+        assertTrue(TaskEditor.shouldAdoptExternal(previous, next, "a", "b"))
+        assertFalse(TaskEditor.shouldAdoptExternal(previous, next, "draft", "b"))
+        assertFalse(TaskEditor.shouldAdoptExternal(previous, previous.copy(updated = 2), "a", "b"))
+        assertFalse(TaskEditor.shouldAdoptExternal(null, next, "a", "b"))
+    }
+
     @Test fun draftTrimsTitleOnly() {
         val loaded = Task(id = "x", title = "a")
         val draft = TaskEditor.draft(loaded, "  new title  ", "body\n")
