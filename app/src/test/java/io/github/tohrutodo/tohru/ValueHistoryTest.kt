@@ -2,7 +2,9 @@ package io.github.tohrutodo.tohru
 
 import io.github.tohrutodo.tohru.ui.ValueHistory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ValueHistoryTest {
@@ -72,6 +74,25 @@ class ValueHistoryTest {
         assertEquals("3", history.undo("4"))
         assertEquals("2", history.undo("3"))
         assertNull(history.undo("2"))
+    }
+
+    @Test
+    fun canUndoAndRedoFollowTheStacks() {
+        val history = history()
+        assertFalse(history.canUndo)
+        assertFalse(history.canRedo)
+
+        history.record("a")
+        assertTrue(history.canUndo)
+        assertFalse(history.canRedo)
+
+        assertEquals("a", history.undo("ab"))
+        assertFalse(history.canUndo)
+        assertTrue(history.canRedo)
+
+        assertEquals("ab", history.redo("a"))
+        assertTrue(history.canUndo)
+        assertFalse(history.canRedo)
     }
 
     @Test

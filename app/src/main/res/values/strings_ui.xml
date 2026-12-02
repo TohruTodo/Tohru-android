@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_back">Back</string>
-    <string name="ui_sync_git">Sync Git</string>
+    <string name="ui_sync_git">Sync</string>
     <string name="ui_quick_add_hint">group(topic): task to do</string>
     <string name="ui_description_markdown">Description (markdown)</string>
     <string name="ui_add">Add</string>
@@ -20,7 +20,7 @@
     <string name="ui_detail_date_pattern">MMM d, HH:mm</string>
     <string name="ui_done">Done</string>
     <string name="ui_choose_topic">Choose topic</string>
-    <string name="ui_search_open">Search in editor</string>
+    <string name="ui_search_open">Search...</string>
     <string name="ui_search_hint">Search</string>
     <string name="ui_search_exact">Exact</string>
     <string name="ui_search_wildcard">Wildcard</string>

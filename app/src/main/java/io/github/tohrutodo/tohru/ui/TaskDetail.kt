@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -112,6 +114,8 @@ private const val DETAIL_CHIPS_KEY = "detail-chips"
 private val TreeIndent = 16.dp
 private val TreeBulletWidth = 16.dp
 
+private data class DetailDraft(val title: String, val body: TextFieldValue)
+
 private data class OutlineEntry(
     val depth: Int,
     val label: String,
@@ -144,10 +148,6 @@ fun TaskDetailScreen(
     showTitle: Boolean = true,
     titleEditable: Boolean = true,
     linkBasePath: String? = null,
-    canUndo: Boolean = false,
-    canRedo: Boolean = false,
-    onUndo: () -> Unit = {},
-    onRedo: () -> Unit = {},
 ) {
     var title by rememberSaveable(taskId) { mutableStateOf(task?.title) }
     var bodyValue by rememberSaveable(taskId, stateSaver = TextFieldValue.Saver) {
@@ -174,8 +174,9 @@ fun TaskDetailScreen(
     val activeSearchIndex = if (searchMatches.isEmpty()) -1 else {
         activeSearchMatch.coerceIn(0, searchMatches.lastIndex)
     }
-    val titleHistory = remember(taskId) { ValueHistory<String>() }
-    val bodyHistory = remember(taskId) { ValueHistory<TextFieldValue>() }
+    val draftHistory = remember(taskId) { ValueHistory<DetailDraft>() }
+    var canUndoDraft by remember(taskId) { mutableStateOf(false) }
+    var canRedoDraft by remember(taskId) { mutableStateOf(false) }
     var showLinkPicker by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = DETAIL_EDIT) { 2 }
     val editListState = rememberLazyListState()
@@ -183,11 +184,44 @@ fun TaskDetailScreen(
     var editBodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scope = rememberCoroutineScope()
     var showOutline by remember { mutableStateOf(false) }
+    var showMoreActions by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val taskExists: (String) -> Boolean = remember(taskLinks) {
         { target -> taskLinks.idFor(target) != null }
+    }
+
+    fun currentDraft() = DetailDraft(title.orEmpty(), bodyValue)
+
+    fun syncDraftHistory() {
+        canUndoDraft = draftHistory.canUndo
+        canRedoDraft = draftHistory.canRedo
+    }
+
+    fun recordDraft() {
+        draftHistory.record(currentDraft())
+        syncDraftHistory()
+    }
+
+    fun applyDraft(snapshot: DetailDraft) {
+        title = snapshot.title
+        bodyValue = snapshot.body
+    }
+
+    fun undoDraft() {
+        draftHistory.undo(currentDraft())?.let(::applyDraft)
+        syncDraftHistory()
+    }
+
+    fun redoDraft() {
+        draftHistory.redo(currentDraft())?.let(::applyDraft)
+        syncDraftHistory()
+    }
+
+    fun clearDraftHistory() {
+        draftHistory.clear()
+        syncDraftHistory()
     }
 
     fun insertTaskLink(target: Task) {
@@ -203,7 +237,7 @@ fun TaskDetailScreen(
         val link = "[$label]($destination)"
         val separator = if (text.getOrNull(end)?.isWhitespace() == true) "" else " "
         val insertion = link + separator
-        bodyHistory.record(bodyValue)
+        recordDraft()
         bodyValue = TextFieldValue(
             text = text.replaceRange(start, end, insertion),
             selection = TextRange(start + insertion.length),
@@ -237,8 +271,7 @@ fun TaskDetailScreen(
         if (TaskEditor.shouldAdoptExternal(previous, next, title.orEmpty(), bodyValue.text)) {
             title = next.title
             bodyValue = TextFieldValue(next.body, TextRange(next.body.length))
-            titleHistory.clear()
-            bodyHistory.clear()
+            clearDraftHistory()
         }
         syncedTask = next
     }
@@ -254,6 +287,19 @@ fun TaskDetailScreen(
         }
     }
     val latestCommit by rememberUpdatedState(commit)
+
+    fun archiveCurrent() {
+        val loaded = task ?: return
+        val currentTitle = title ?: return
+        val currentBody = body.orEmpty()
+        val dirty = currentTitle.isNotBlank() &&
+            TaskEditor.needsSave(loaded, currentTitle, currentBody)
+        onArchive(
+            loaded.id,
+            if (dirty) TaskEditor.draft(loaded, currentTitle, currentBody) else null,
+        )
+        onExit()
+    }
 
     // Parsed once per edit so typing does not rescan the document for the
     // outline and the sections stay in step with the draft. The renderer and
@@ -328,12 +374,12 @@ fun TaskDetailScreen(
     val markdownColors = tohruMarkdownColors()
     val markdownTypography = tohruMarkdownTypography()
     val latestBody by rememberUpdatedState(bodyValue.text)
-    val toggleChecklist: (ASTNode, String) -> Unit = remember(bodyHistory) {
+    val toggleChecklist: (ASTNode, String) -> Unit = remember(draftHistory) {
         { node, content ->
             if (latestBody == content) {
                 val current = bodyValue
                 val toggled = MarkdownDocument.toggleCheckbox(content, node)
-                bodyHistory.record(current)
+                recordDraft()
                 bodyValue = current.copy(
                     text = toggled,
                     selection = TextRange(
@@ -380,60 +426,91 @@ fun TaskDetailScreen(
                         onExit()
                     },
                     actions = {
-                        if (!editing) {
+                        if (canUndoDraft) {
                             TohruIconButton(
                                 icon = R.drawable.ic_undo,
                                 description = stringResource(R.string.app_undo),
-                                onClick = onUndo,
-                                enabled = canUndo,
+                                onClick = ::undoDraft,
                             )
+                        }
+                        if (canRedoDraft) {
                             TohruIconButton(
                                 icon = R.drawable.ic_redo,
                                 description = stringResource(R.string.app_redo),
-                                onClick = onRedo,
-                                enabled = canRedo,
+                                onClick = ::redoDraft,
                             )
                         }
-                        if (editing) {
-                            TohruIconButton(
-                                icon = R.drawable.ic_search,
-                                description = stringResource(R.string.ui_search_open),
-                                onClick = {
-                                    if (searchOpen) closeSearch() else searchOpen = true
-                                },
-                            )
-                            TohruIconButton(
-                                icon = R.drawable.ic_link,
-                                description = stringResource(R.string.git_task_insert_link),
-                                onClick = { showLinkPicker = true },
-                            )
-                        }
-                        if (showArchive) {
-                            TohruIconButton(
-                                icon = R.drawable.ic_archive,
-                                description = stringResource(R.string.git_task_archive),
-                                onClick = {
-                                    val loaded = task
-                                    val currentTitle = title
-                                    if (loaded != null && currentTitle != null) {
-                                        val currentBody = body.orEmpty()
-                                        val dirty = currentTitle.isNotBlank() &&
-                                            TaskEditor.needsSave(loaded, currentTitle, currentBody)
-                                        onArchive(
-                                            loaded.id,
-                                            if (dirty) TaskEditor.draft(loaded, currentTitle, currentBody) else null,
+                        if (editing || hasHeadings || showArchive) {
+                            Box {
+                                TohruIconButton(
+                                    icon = R.drawable.ic_more_vert,
+                                    description = stringResource(R.string.ui_more_options),
+                                    onClick = { showMoreActions = true },
+                                )
+                                DropdownMenu(
+                                    expanded = showMoreActions,
+                                    onDismissRequest = { showMoreActions = false },
+                                ) {
+                                    if (editing) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.ui_search_open)) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_search),
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showMoreActions = false
+                                                searchOpen = true
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.git_task_insert_link)) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_link),
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showMoreActions = false
+                                                showLinkPicker = true
+                                            },
                                         )
                                     }
-                                    onExit()
-                                },
-                            )
-                        }
-                        if (hasHeadings) {
-                            TohruIconButton(
-                                icon = R.drawable.ic_toc,
-                                description = stringResource(R.string.git_task_toc),
-                                onClick = { showOutline = true },
-                            )
+                                    if (hasHeadings) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.git_task_toc)) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_toc),
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showMoreActions = false
+                                                showOutline = true
+                                            },
+                                        )
+                                    }
+                                    if (showArchive) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.git_task_archive)) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_archive),
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showMoreActions = false
+                                                archiveCurrent()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     },
                 )
@@ -520,22 +597,20 @@ fun TaskDetailScreen(
                 activeHighlight = if (pageEditable) activeSearchIndex else -1,
                 onTitleChange = { next ->
                     if (next != title) {
-                        titleHistory.record(title ?: "")
+                        recordDraft()
                         title = next
                     }
                 },
                 onBodyValueChange = { next ->
                     if (next.text != bodyValue.text) {
-                        bodyHistory.record(bodyValue)
+                        recordDraft()
                         bodyValue = next
                     } else {
                         bodyValue = next
                     }
                 },
-                onTitleUndo = { titleHistory.undo(title ?: "")?.let { title = it } },
-                onTitleRedo = { titleHistory.redo(title ?: "")?.let { title = it } },
-                onBodyUndo = { bodyHistory.undo(bodyValue)?.let { bodyValue = it } },
-                onBodyRedo = { bodyHistory.redo(bodyValue)?.let { bodyValue = it } },
+                onUndo = ::undoDraft,
+                onRedo = ::redoDraft,
                 onBodyTextLayout = { editBodyLayout = it },
                 onOpenTaskLink = onOpenTaskLink,
                 taskExists = taskExists,
@@ -745,10 +820,8 @@ private fun DetailPage(
     activeHighlight: Int,
     onTitleChange: (String) -> Unit,
     onBodyValueChange: (TextFieldValue) -> Unit,
-    onTitleUndo: () -> Unit,
-    onTitleRedo: () -> Unit,
-    onBodyUndo: () -> Unit,
-    onBodyRedo: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onBodyTextLayout: (TextLayoutResult) -> Unit,
     onOpenTaskLink: (String) -> Unit,
     taskExists: (String) -> Boolean,
@@ -810,8 +883,8 @@ private fun DetailPage(
                     value = title,
                     onValueChange = onTitleChange,
                     style = MaterialTheme.typography.headlineMedium,
-                    onUndo = onTitleUndo,
-                    onRedo = onTitleRedo,
+                    onUndo = onUndo,
+                    onRedo = onRedo,
                 )
             } else {
                 Text(
@@ -831,8 +904,8 @@ private fun DetailPage(
                     style = MaterialTheme.typography.bodyLarge,
                     minHeight = 240.dp,
                     onTextLayout = onBodyTextLayout,
-                    onUndo = onBodyUndo,
-                    onRedo = onBodyRedo,
+                    onUndo = onUndo,
+                    onRedo = onRedo,
                     highlightRanges = highlightRanges,
                     activeHighlight = activeHighlight,
                 )

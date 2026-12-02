@@ -598,10 +598,6 @@ fun AppRoot(
                             }
                         },
                         onExit = { screen = Screen.Main },
-                        canUndo = undoState.canUndo,
-                        canRedo = undoState.canRedo,
-                        onUndo = ::undo,
-                        onRedo = ::redo,
                     )
                 }
                 is Screen.Archive -> ArchiveScreen(

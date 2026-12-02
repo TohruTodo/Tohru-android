@@ -13,6 +13,9 @@ class ValueHistory<T>(
     private val undoStack = ArrayDeque<Entry<T>>()
     private val redoStack = ArrayDeque<Entry<T>>()
 
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
     fun record(before: T) {
         val now = clock()
         redoStack.clear()
