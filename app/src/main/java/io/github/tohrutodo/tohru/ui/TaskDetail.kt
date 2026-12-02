@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +26,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -48,6 +52,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -56,11 +62,17 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,6 +89,9 @@ import org.intellij.markdown.ast.ASTNode
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.md.MarkdownDocument
 import io.github.tohrutodo.tohru.md.MarkdownSection
+import io.github.tohrutodo.tohru.search.SearchMode
+import io.github.tohrutodo.tohru.search.SearchOptions
+import io.github.tohrutodo.tohru.search.TextSearch
 import io.github.tohrutodo.tohru.task.ParsedTitle
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskEditor
@@ -143,7 +158,22 @@ fun TaskDetailScreen(
             ),
         )
     }
+    var searchOpen by rememberSaveable(taskId) { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(taskId) { mutableStateOf("") }
+    var searchMode by rememberSaveable(taskId) { mutableStateOf(SearchMode.EXACT) }
+    var searchMatchCase by rememberSaveable(taskId) { mutableStateOf(false) }
+    var searchWholeWord by rememberSaveable(taskId) { mutableStateOf(false) }
+    var activeSearchMatch by rememberSaveable(taskId) { mutableStateOf(0) }
     val body = bodyValue.text
+    val searchOptions = remember(searchMode, searchMatchCase, searchWholeWord) {
+        SearchOptions(searchMode, searchMatchCase, searchWholeWord)
+    }
+    val searchMatches = remember(body, searchQuery, searchOptions, searchOpen) {
+        if (searchOpen) TextSearch.find(body, searchQuery, searchOptions) else emptyList()
+    }
+    val activeSearchIndex = if (searchMatches.isEmpty()) -1 else {
+        activeSearchMatch.coerceIn(0, searchMatches.lastIndex)
+    }
     val titleHistory = remember(taskId) { ValueHistory<String>() }
     val bodyHistory = remember(taskId) { ValueHistory<TextFieldValue>() }
     var showLinkPicker by remember { mutableStateOf(false) }
@@ -153,6 +183,7 @@ fun TaskDetailScreen(
     var editBodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scope = rememberCoroutineScope()
     var showOutline by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val taskExists: (String) -> Boolean = remember(taskLinks) {
@@ -236,6 +267,51 @@ fun TaskDetailScreen(
         )
     }
     val hasHeadings = sections.any { it.heading != null }
+    val hasChips = parsed.prefix != null || parsed.topic != null
+    val chipsOffset = if (hasChips || documentChips.isNotEmpty()) 1 else 0
+    val bodyBase = chipsOffset + (if (showTitle) 1 else 0) + (if (showMeta) 1 else 0)
+
+    fun closeSearch() {
+        searchOpen = false
+        searchQuery = ""
+        activeSearchMatch = 0
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+
+    fun revealSearchMatch(index: Int) {
+        val range = searchMatches.getOrNull(index) ?: return
+        val text = bodyValue.text
+        val start = range.first.coerceIn(0, text.length)
+        val end = (range.last + 1).coerceIn(start, text.length)
+        bodyValue = bodyValue.copy(selection = TextRange(start, end))
+        scope.launch {
+            jumpToBodyOffset(start, bodyBase, editListState) { editBodyLayout }
+        }
+    }
+
+    fun stepSearch(forward: Boolean) {
+        if (searchMatches.isEmpty()) return
+        val next = if (forward) {
+            if (activeSearchIndex < 0) 0 else (activeSearchIndex + 1) % searchMatches.size
+        } else {
+            if (activeSearchIndex <= 0) searchMatches.lastIndex else activeSearchIndex - 1
+        }
+        activeSearchMatch = next
+        revealSearchMatch(next)
+    }
+
+    LaunchedEffect(searchMatches) { activeSearchMatch = 0 }
+    LaunchedEffect(searchOpen) {
+        if (!searchOpen) return@LaunchedEffect
+        withFrameNanos { }
+        searchFocus.requestFocus()
+        keyboard?.show()
+    }
+    LaunchedEffect(editing) {
+        if (!editing) closeSearch()
+    }
+
     val markdownColors = tohruMarkdownColors()
     val markdownTypography = tohruMarkdownTypography()
     val latestBody by rememberUpdatedState(bodyValue.text)
@@ -262,8 +338,12 @@ fun TaskDetailScreen(
     )
 
     BackHandler {
-        latestCommit()
-        onExit()
+        if (searchOpen) {
+            closeSearch()
+        } else {
+            latestCommit()
+            onExit()
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latestCommit() }
 
@@ -279,63 +359,108 @@ fun TaskDetailScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TohruTopBar(
-                title = screenTitle ?: stringResource(R.string.git_task_title),
-                onBack = {
-                    commit()
-                    onExit()
-                },
-                actions = {
-                    if (!editing) {
-                        TohruIconButton(
-                            icon = R.drawable.ic_undo,
-                            description = stringResource(R.string.app_undo),
-                            onClick = onUndo,
-                            enabled = canUndo,
-                        )
-                        TohruIconButton(
-                            icon = R.drawable.ic_redo,
-                            description = stringResource(R.string.app_redo),
-                            onClick = onRedo,
-                            enabled = canRedo,
-                        )
-                    }
-                    if (editing) {
-                        TohruIconButton(
-                            icon = R.drawable.ic_link,
-                            description = stringResource(R.string.git_task_insert_link),
-                            onClick = { showLinkPicker = true },
-                        )
-                    }
-                    if (showArchive) {
-                        TohruIconButton(
-                            icon = R.drawable.ic_archive,
-                            description = stringResource(R.string.git_task_archive),
-                            onClick = {
-                                val loaded = task
-                                val currentTitle = title
-                                if (loaded != null && currentTitle != null) {
-                                    val currentBody = body.orEmpty()
-                                    val dirty = currentTitle.isNotBlank() &&
-                                        TaskEditor.needsSave(loaded, currentTitle, currentBody)
-                                    onArchive(
-                                        loaded.id,
-                                        if (dirty) TaskEditor.draft(loaded, currentTitle, currentBody) else null,
-                                    )
-                                }
-                                onExit()
-                            },
-                        )
-                    }
-                    if (hasHeadings) {
-                        TohruIconButton(
-                            icon = R.drawable.ic_toc,
-                            description = stringResource(R.string.git_task_toc),
-                            onClick = { showOutline = true },
-                        )
-                    }
-                },
-            )
+            Column {
+                TohruTopBar(
+                    title = screenTitle ?: stringResource(R.string.git_task_title),
+                    onBack = {
+                        commit()
+                        onExit()
+                    },
+                    actions = {
+                        if (!editing) {
+                            TohruIconButton(
+                                icon = R.drawable.ic_undo,
+                                description = stringResource(R.string.app_undo),
+                                onClick = onUndo,
+                                enabled = canUndo,
+                            )
+                            TohruIconButton(
+                                icon = R.drawable.ic_redo,
+                                description = stringResource(R.string.app_redo),
+                                onClick = onRedo,
+                                enabled = canRedo,
+                            )
+                        }
+                        if (editing) {
+                            TohruIconButton(
+                                icon = R.drawable.ic_search,
+                                description = stringResource(R.string.ui_search_open),
+                                onClick = {
+                                    if (searchOpen) closeSearch() else searchOpen = true
+                                },
+                            )
+                            TohruIconButton(
+                                icon = R.drawable.ic_link,
+                                description = stringResource(R.string.git_task_insert_link),
+                                onClick = { showLinkPicker = true },
+                            )
+                        }
+                        if (showArchive) {
+                            TohruIconButton(
+                                icon = R.drawable.ic_archive,
+                                description = stringResource(R.string.git_task_archive),
+                                onClick = {
+                                    val loaded = task
+                                    val currentTitle = title
+                                    if (loaded != null && currentTitle != null) {
+                                        val currentBody = body.orEmpty()
+                                        val dirty = currentTitle.isNotBlank() &&
+                                            TaskEditor.needsSave(loaded, currentTitle, currentBody)
+                                        onArchive(
+                                            loaded.id,
+                                            if (dirty) TaskEditor.draft(loaded, currentTitle, currentBody) else null,
+                                        )
+                                    }
+                                    onExit()
+                                },
+                            )
+                        }
+                        if (hasHeadings) {
+                            TohruIconButton(
+                                icon = R.drawable.ic_toc,
+                                description = stringResource(R.string.git_task_toc),
+                                onClick = { showOutline = true },
+                            )
+                        }
+                    },
+                )
+                if (searchOpen && editing) {
+                    FindBar(
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            activeSearchMatch = 0
+                        },
+                        mode = searchMode,
+                        onModeChange = {
+                            searchMode = it
+                            activeSearchMatch = 0
+                        },
+                        matchCase = searchMatchCase,
+                        onMatchCaseChange = {
+                            searchMatchCase = it
+                            activeSearchMatch = 0
+                        },
+                        wholeWord = searchWholeWord,
+                        onWholeWordChange = {
+                            searchWholeWord = it
+                            activeSearchMatch = 0
+                        },
+                        matchCount = searchMatches.size,
+                        activeMatch = activeSearchIndex,
+                        onPrevious = { stepSearch(forward = false) },
+                        onNext = { stepSearch(forward = true) },
+                        onSearch = {
+                            if (searchMatches.isNotEmpty()) {
+                                activeSearchMatch = activeSearchIndex.coerceAtLeast(0)
+                                revealSearchMatch(activeSearchMatch)
+                            }
+                        },
+                        onClose = ::closeSearch,
+                        focusRequester = searchFocus,
+                    )
+                }
+            }
         },
     ) { padding ->
         val currentTitle = title
@@ -351,9 +476,6 @@ fun TaskDetailScreen(
             return@Scaffold
         }
         val currentBody = bodyValue.text
-        val hasChips = parsed.prefix != null || parsed.topic != null
-        val chipsOffset = if (hasChips || documentChips.isNotEmpty()) 1 else 0
-        val bodyBase = chipsOffset + (if (showTitle) 1 else 0) + (if (showMeta) 1 else 0)
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -381,6 +503,8 @@ fun TaskDetailScreen(
                 showMeta = showMeta,
                 showTitle = showTitle,
                 titleEditable = titleEditable,
+                highlightRanges = if (pageEditable) searchMatches else emptyList(),
+                activeHighlight = if (pageEditable) activeSearchIndex else -1,
                 onTitleChange = { next ->
                     if (next != title) {
                         titleHistory.record(title ?: "")
@@ -543,7 +667,21 @@ private suspend fun jumpToEntry(
         return
     }
     // The raw editor is one text field. Scroll it into place, then run the
-    // heading's line to the top in the same animation to avoid a double jump.
+    // target line to the top in the same animation to avoid a double jump.
+    jumpToBodyOffset(
+        offset = lineStartOffset(body, entry.headingLine),
+        bodyBase = bodyBase,
+        editListState = editListState,
+        editBodyLayout = editBodyLayout,
+    )
+}
+
+private suspend fun jumpToBodyOffset(
+    offset: Int,
+    bodyBase: Int,
+    editListState: LazyListState,
+    editBodyLayout: () -> TextLayoutResult?,
+) {
     if (editBodyLayout() == null) {
         editListState.scrollToItem(bodyBase)
         repeat(2) { withFrameNanos { } }
@@ -553,9 +691,8 @@ private suspend fun jumpToEntry(
         editListState.animateScrollToItem(bodyBase)
         return
     }
-    val offset = lineStartOffset(body, entry.headingLine)
-        .coerceIn(0, resolved.layoutInput.text.length)
-    val lineTop = resolved.getLineTop(resolved.getLineForOffset(offset)).roundToInt()
+    val safeOffset = offset.coerceIn(0, resolved.layoutInput.text.length)
+    val lineTop = resolved.getLineTop(resolved.getLineForOffset(safeOffset)).roundToInt()
     editListState.animateScrollToItem(bodyBase, scrollOffset = lineTop)
 }
 
@@ -591,6 +728,8 @@ private fun DetailPage(
     showMeta: Boolean,
     showTitle: Boolean,
     titleEditable: Boolean,
+    highlightRanges: List<IntRange>,
+    activeHighlight: Int,
     onTitleChange: (String) -> Unit,
     onBodyValueChange: (TextFieldValue) -> Unit,
     onTitleUndo: () -> Unit,
@@ -681,6 +820,8 @@ private fun DetailPage(
                     onTextLayout = onBodyTextLayout,
                     onUndo = onBodyUndo,
                     onRedo = onBodyRedo,
+                    highlightRanges = highlightRanges,
+                    activeHighlight = activeHighlight,
                 )
             }
         } else if (body.isBlank()) {
@@ -781,7 +922,34 @@ private fun MarkdownField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    highlightRanges: List<IntRange> = emptyList(),
+    activeHighlight: Int = -1,
 ) {
+    val matchColor = MaterialTheme.colorScheme.tertiaryContainer
+    val activeColor = MaterialTheme.colorScheme.primaryContainer
+    val transformation = remember(value.text, highlightRanges, activeHighlight, matchColor, activeColor) {
+        if (highlightRanges.isEmpty()) {
+            VisualTransformation.None
+        } else {
+            VisualTransformation { text ->
+                val styled = AnnotatedString.Builder(text)
+                highlightRanges.forEachIndexed { index, range ->
+                    val start = range.first.coerceIn(0, text.length)
+                    val end = (range.last + 1).coerceIn(start, text.length)
+                    if (end > start) {
+                        styled.addStyle(
+                            SpanStyle(
+                                background = if (index == activeHighlight) activeColor else matchColor,
+                            ),
+                            start,
+                            end,
+                        )
+                    }
+                }
+                TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
+            }
+        }
+    }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -792,6 +960,7 @@ private fun MarkdownField(
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = onTextLayout,
+        visualTransformation = transformation,
     )
 }
 
@@ -880,6 +1049,133 @@ private fun DocumentChip(label: String, root: Boolean) {
         },
         icon = R.drawable.ic_note,
     )
+}
+
+@Composable
+private fun FindBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    mode: SearchMode,
+    onModeChange: (SearchMode) -> Unit,
+    matchCase: Boolean,
+    onMatchCaseChange: (Boolean) -> Unit,
+    wholeWord: Boolean,
+    onWholeWordChange: (Boolean) -> Unit,
+    matchCount: Int,
+    activeMatch: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSearch: () -> Unit,
+    onClose: () -> Unit,
+    focusRequester: FocusRequester,
+) {
+    val countLabel = when {
+        query.isEmpty() -> ""
+        matchCount == 0 -> stringResource(R.string.ui_search_no_results)
+        else -> stringResource(
+            R.string.ui_search_count,
+            activeMatch.coerceAtLeast(0) + 1,
+            matchCount,
+        )
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.ui_search_hint),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+                if (countLabel.isNotEmpty()) {
+                    Text(
+                        text = countLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onPrevious, enabled = matchCount > 0) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron),
+                        contentDescription = stringResource(R.string.ui_search_previous),
+                        modifier = Modifier.graphicsLayer { rotationZ = -90f },
+                    )
+                }
+                IconButton(onClick = onNext, enabled = matchCount > 0) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron),
+                        contentDescription = stringResource(R.string.ui_search_next),
+                        modifier = Modifier.graphicsLayer { rotationZ = 90f },
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.ui_search_close),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TohruFilterChip(
+                    label = stringResource(R.string.ui_search_exact),
+                    selected = mode == SearchMode.EXACT,
+                    onClick = { onModeChange(SearchMode.EXACT) },
+                )
+                TohruFilterChip(
+                    label = stringResource(R.string.ui_search_wildcard),
+                    selected = mode == SearchMode.WILDCARD,
+                    onClick = { onModeChange(SearchMode.WILDCARD) },
+                )
+                TohruFilterChip(
+                    label = stringResource(R.string.ui_search_regex),
+                    selected = mode == SearchMode.REGEX,
+                    onClick = { onModeChange(SearchMode.REGEX) },
+                )
+                TohruFilterChip(
+                    label = stringResource(R.string.ui_search_match_case),
+                    selected = matchCase,
+                    onClick = { onMatchCaseChange(!matchCase) },
+                )
+                TohruFilterChip(
+                    label = stringResource(R.string.ui_search_whole_word),
+                    selected = wholeWord,
+                    onClick = { onWholeWordChange(!wholeWord) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

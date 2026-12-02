@@ -20,4 +20,16 @@
     <string name="ui_detail_date_pattern">MMM d, HH:mm</string>
     <string name="ui_done">Done</string>
     <string name="ui_choose_topic">Choose topic</string>
+    <string name="ui_search_open">Search in editor</string>
+    <string name="ui_search_hint">Search</string>
+    <string name="ui_search_exact">Exact</string>
+    <string name="ui_search_wildcard">Wildcard</string>
+    <string name="ui_search_regex">Regex</string>
+    <string name="ui_search_match_case">Match case</string>
+    <string name="ui_search_whole_word">Whole word</string>
+    <string name="ui_search_previous">Previous match</string>
+    <string name="ui_search_next">Next match</string>
+    <string name="ui_search_close">Close search</string>
+    <string name="ui_search_no_results">No matches</string>
+    <string name="ui_search_count">%1$d/%2$d</string>
 </resources>
