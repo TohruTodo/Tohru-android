@@ -76,7 +76,15 @@
     <string name="git_dirty_kind_moved">Moved</string>
     <string name="git_dirty_kind_conflicting">Conflicting</string>
     <string name="git_task_title">Task</string>
-    <string name="git_task_insert_link">Insert task link</string>
+    <string name="git_task_insert_link">Insert link...</string>
+    <string name="git_link_title">Insert link</string>
+    <string name="git_link_task">Task</string>
+    <string name="git_link_heading_current">Heading in this document</string>
+    <string name="git_link_heading_task">Heading in another task</string>
+    <string name="git_link_url">URL</string>
+    <string name="git_link_url_label">Label</string>
+    <string name="git_link_insert">Insert</string>
+    <string name="git_link_no_headings">No headings</string>
     <string name="git_task_archive">Archive</string>
     <string name="git_task_toc">Contents</string>
     <string name="git_task_loading">Loading…</string>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,14 +32,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,6 +94,7 @@ import kotlinx.coroutines.launch
 import org.intellij.markdown.ast.ASTNode
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.md.MarkdownDocument
+import io.github.tohrutodo.tohru.md.MarkdownHeading
 import io.github.tohrutodo.tohru.md.MarkdownSection
 import io.github.tohrutodo.tohru.search.SearchMode
 import io.github.tohrutodo.tohru.search.SearchOptions
@@ -99,6 +104,7 @@ import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskEditor
 import io.github.tohrutodo.tohru.task.TaskFile
 import io.github.tohrutodo.tohru.task.TaskLinkIndex
+import io.github.tohrutodo.tohru.task.TaskLinks
 import io.github.tohrutodo.tohru.task.TaskOrder
 import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.task.TaskTree
@@ -165,6 +171,8 @@ fun TaskDetailScreen(
     var searchWholeWord by rememberSaveable(taskId) { mutableStateOf(false) }
     var activeSearchMatch by rememberSaveable(taskId) { mutableStateOf(0) }
     val body = bodyValue.text
+    val documentHeadings = remember(body) { MarkdownDocument.headings(body) }
+    val documentAnchors = remember(documentHeadings) { MarkdownDocument.anchors(documentHeadings) }
     val searchOptions = remember(searchMode, searchMatchCase, searchWholeWord) {
         SearchOptions(searchMode, searchMatchCase, searchWholeWord)
     }
@@ -178,6 +186,11 @@ fun TaskDetailScreen(
     var canUndoDraft by remember(taskId) { mutableStateOf(false) }
     var canRedoDraft by remember(taskId) { mutableStateOf(false) }
     var showLinkPicker by remember { mutableStateOf(false) }
+    var linkPickerForHeading by remember { mutableStateOf(false) }
+    var showLinkOptions by remember { mutableStateOf(false) }
+    var showCurrentHeadingPicker by remember { mutableStateOf(false) }
+    var headingTask by remember { mutableStateOf<Task?>(null) }
+    var showUrlLink by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = DETAIL_EDIT) { 2 }
     val editListState = rememberLazyListState()
     val previewListState = rememberLazyListState()
@@ -224,17 +237,17 @@ fun TaskDetailScreen(
         syncDraftHistory()
     }
 
-    fun insertTaskLink(target: Task) {
+    fun taskDestination(target: Task): String =
+        taskLinks.linkFrom(taskId, target.id)
+            ?: TaskFile.link(linkBasePath, TaskFile.relativePath(target))
+
+    fun insertMarkdownLink(label: String, destination: String) {
         val text = bodyValue.text
         val start = bodyValue.selection.start.coerceIn(0, text.length)
         val end = bodyValue.selection.end.coerceIn(start, text.length)
-        val label = target.title
-            .replace("\\", "\\\\")
-            .replace("[", "\\[")
-            .replace("]", "\\]")
-        val destination = taskLinks.linkFrom(taskId, target.id)
-            ?: TaskFile.link(linkBasePath, TaskFile.relativePath(target))
-        val link = "[$label]($destination)"
+        val cleanLabel = TaskLinks.escapeLabel(label.trim().ifBlank { destination })
+        val target = if (destination.any(Char::isWhitespace)) "<$destination>" else destination
+        val link = "[$cleanLabel]($target)"
         val separator = if (text.getOrNull(end)?.isWhitespace() == true) "" else " "
         val insertion = link + separator
         recordDraft()
@@ -242,7 +255,16 @@ fun TaskDetailScreen(
             text = text.replaceRange(start, end, insertion),
             selection = TextRange(start + insertion.length),
         )
+    }
+
+    fun insertTaskLink(target: Task) {
+        insertMarkdownLink(target.title, taskDestination(target))
         showLinkPicker = false
+    }
+
+    fun insertHeadingLink(destinationBase: String?, heading: MarkdownHeading, anchor: String) {
+        val destination = if (destinationBase == null) "#$anchor" else "$destinationBase#$anchor"
+        insertMarkdownLink(heading.text, destination)
     }
 
     // Reading has no cursor: drop the keyboard when the read page settles.
@@ -409,10 +431,100 @@ fun TaskDetailScreen(
     if (showLinkPicker) {
         TaskLinkPickerScreen(
             tasks = tasks,
-            onDismiss = { showLinkPicker = false },
-            onPick = ::insertTaskLink,
+            onDismiss = {
+                showLinkPicker = false
+                linkPickerForHeading = false
+            },
+            onPick = { picked ->
+                if (linkPickerForHeading) {
+                    showLinkPicker = false
+                    linkPickerForHeading = false
+                    headingTask = picked
+                } else {
+                    insertTaskLink(picked)
+                }
+            },
         )
         return
+    }
+
+    val headingTarget = headingTask
+    val headingTargetHeadings = remember(headingTarget?.id, headingTarget?.body) {
+        headingTarget?.let { MarkdownDocument.headings(it.body) }.orEmpty()
+    }
+    val headingTargetAnchors = remember(headingTargetHeadings) {
+        MarkdownDocument.anchors(headingTargetHeadings)
+    }
+    if (showLinkOptions) {
+        LinkOptionsSheet(
+            hasHeadings = documentHeadings.isNotEmpty(),
+            onTask = {
+                showLinkOptions = false
+                linkPickerForHeading = false
+                showLinkPicker = true
+            },
+            onHeading = {
+                showLinkOptions = false
+                showCurrentHeadingPicker = true
+            },
+            onTaskHeading = {
+                showLinkOptions = false
+                linkPickerForHeading = true
+                showLinkPicker = true
+            },
+            onUrl = {
+                showLinkOptions = false
+                showUrlLink = true
+            },
+            onDismiss = { showLinkOptions = false },
+        )
+    }
+    val currentHeadingEntries = remember(documentHeadings) { headingEntries(documentHeadings) }
+    val currentAnchorsByLine = remember(documentHeadings, documentAnchors) {
+        documentHeadings.map { it.line }.zip(documentAnchors).toMap()
+    }
+    if (showCurrentHeadingPicker) {
+        OutlineSheet(
+            entries = currentHeadingEntries,
+            title = stringResource(R.string.git_link_heading_current),
+            emptyText = stringResource(R.string.git_link_no_headings),
+            onPick = { entry ->
+                showCurrentHeadingPicker = false
+                val heading = documentHeadings.firstOrNull { it.line == entry.headingLine }
+                val anchor = currentAnchorsByLine[entry.headingLine]
+                if (heading != null && anchor != null) insertHeadingLink(null, heading, anchor)
+            },
+            onDismiss = { showCurrentHeadingPicker = false },
+        )
+    }
+    if (headingTarget != null) {
+        val targetEntries = remember(headingTargetHeadings) { headingEntries(headingTargetHeadings) }
+        val targetAnchorsByLine = remember(headingTargetHeadings, headingTargetAnchors) {
+            headingTargetHeadings.map { it.line }.zip(headingTargetAnchors).toMap()
+        }
+        OutlineSheet(
+            entries = targetEntries,
+            title = headingTarget.title,
+            emptyText = stringResource(R.string.git_link_no_headings),
+            onPick = { entry ->
+                headingTask = null
+                val heading = headingTargetHeadings.firstOrNull { it.line == entry.headingLine }
+                val anchor = targetAnchorsByLine[entry.headingLine]
+                if (heading != null && anchor != null) {
+                    insertHeadingLink(taskDestination(headingTarget), heading, anchor)
+                }
+            },
+            onDismiss = { headingTask = null },
+        )
+    }
+    if (showUrlLink) {
+        UrlLinkDialog(
+            onInsert = { label, url ->
+                showUrlLink = false
+                insertMarkdownLink(label, url)
+            },
+            onDismiss = { showUrlLink = false },
+        )
     }
 
     Scaffold(
@@ -475,7 +587,7 @@ fun TaskDetailScreen(
                                             },
                                             onClick = {
                                                 showMoreActions = false
-                                                showLinkPicker = true
+                                                showLinkOptions = true
                                             },
                                         )
                                     }
@@ -642,6 +754,111 @@ fun TaskDetailScreen(
 }
 
 @Composable
+private fun LinkOptionsSheet(
+    hasHeadings: Boolean,
+    onTask: () -> Unit,
+    onHeading: () -> Unit,
+    onTaskHeading: () -> Unit,
+    onUrl: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    InstantSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.git_link_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        LinkOptionRow(R.drawable.ic_task, stringResource(R.string.git_link_task), true, onTask)
+        LinkOptionRow(
+            R.drawable.ic_toc,
+            stringResource(R.string.git_link_heading_current),
+            hasHeadings,
+            onHeading,
+        )
+        LinkOptionRow(
+            R.drawable.ic_note,
+            stringResource(R.string.git_link_heading_task),
+            true,
+            onTaskHeading,
+        )
+        LinkOptionRow(R.drawable.ic_link, stringResource(R.string.git_link_url), true, onUrl)
+    }
+}
+
+@Composable
+private fun LinkOptionRow(
+    icon: Int,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val color = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
+}
+
+@Composable
+private fun UrlLinkDialog(
+    onInsert: (label: String, url: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var url by remember { mutableStateOf("") }
+    var label by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.git_link_url)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text(stringResource(R.string.git_link_url)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(stringResource(R.string.git_link_url_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = url.isNotBlank(),
+                onClick = { onInsert(label.trim(), url.trim()) },
+            ) {
+                Text(stringResource(R.string.git_link_insert))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.git_cancel)) }
+        },
+    )
+}
+
+@Composable
 private fun TaskLinkPickerScreen(
     tasks: List<Task>,
     onDismiss: () -> Unit,
@@ -696,6 +913,17 @@ private fun TaskLinkPickerScreen(
         )
     }
 }
+
+private fun headingEntries(headings: List<MarkdownHeading>): List<OutlineEntry> =
+    headings.mapIndexed { index, heading ->
+        OutlineEntry(
+            depth = heading.depth,
+            label = heading.text,
+            sectionIndex = index,
+            headingLine = heading.line,
+            level = heading.level,
+        )
+    }
 
 private fun buildOutline(
     sections: List<MarkdownSection>,
@@ -1269,11 +1497,33 @@ private fun OutlineSheet(
     entries: List<OutlineEntry>,
     onPick: (OutlineEntry) -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
+    emptyText: String? = null,
 ) {
     InstantSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            entries.forEach { entry ->
-                OutlineRow(entry = entry, onClick = { onPick(entry) })
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            if (entries.isEmpty()) {
+                if (emptyText != null) {
+                    Text(
+                        text = emptyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                }
+            } else {
+                entries.forEach { entry ->
+                    OutlineRow(entry = entry, onClick = { onPick(entry) })
+                }
             }
         }
     }

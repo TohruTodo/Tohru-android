@@ -1,12 +1,16 @@
 package io.github.tohrutodo.tohru.md
 
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
+import org.intellij.markdown.parser.CancellationToken
+import org.intellij.markdown.parser.MarkdownParser
 
 data class MarkdownHeading(
     val level: Int,
@@ -25,6 +29,32 @@ data class MarkdownSection(
 // ATX headings so the outline can jump to a section, plus the small helpers
 // the renderer and checklist need from the same AST.
 object MarkdownDocument {
+    fun headings(markdown: String): List<MarkdownHeading> {
+        val root = MarkdownParser(
+            GFMFlavourDescriptor(),
+            cancellationToken = CancellationToken.NonCancellable,
+        ).buildMarkdownTreeFromString(markdown as CharSequence)
+        return headings(root, markdown)
+    }
+
+    // GitHub-style heading anchors: lowercase, punctuation removed, spaces
+    // become hyphens. Repeated headings get a numeric suffix in order.
+    fun anchors(headings: List<MarkdownHeading>): List<String> {
+        val seen = mutableMapOf<String, Int>()
+        return headings.map { heading ->
+            val base = anchor(heading.text)
+            val count = seen.getOrDefault(base, 0)
+            seen[base] = count + 1
+            if (count == 0) base else "$base-$count"
+        }
+    }
+
+    fun anchor(text: String): String = text.trim()
+        .lowercase(Locale.ROOT)
+        .replace(Regex("""[^\p{L}\p{N}\p{M}\s_-]"""), "")
+        .replace(Regex("""\s+"""), "-")
+        .trim('-')
+
     fun headings(root: ASTNode, content: String): List<MarkdownHeading> {
         var depth = 0
         return root.children.mapNotNull { node ->

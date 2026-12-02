@@ -19,7 +19,7 @@ class MarkdownDocumentTest {
         cancellationToken = CancellationToken.NonCancellable,
     )
 
-    private fun parse(content: String): ASTNode = parser.buildMarkdownTreeFromString(content)
+    private fun parse(content: String): ASTNode = parser.buildMarkdownTreeFromString(content as CharSequence)
 
     @Test fun headingsFlattenDeepLevels() {
         val doc = "# One\n#### Deep\n# Two\n###### Deeper"
@@ -80,6 +80,21 @@ class MarkdownDocumentTest {
         val items = collect(root, MarkdownElementTypes.LIST_ITEM)
         assertTrue(MarkdownDocument.checkedListItem(items[0], body))
         assertFalse(MarkdownDocument.checkedListItem(items[1], body))
+    }
+
+    @Test fun parsesHeadingsFromMarkdownBody() {
+        val headings = MarkdownDocument.headings("# One\ntext\n## Hai")
+        assertEquals(listOf("One", "Hai"), headings.map { it.text })
+    }
+
+    @Test fun anchorsFollowGithubAndDeduplicate() {
+        val headings = MarkdownDocument.headings(
+            "## Danh sách kiểm tra\n## Danh sách kiểm tra\n### C# (C Sharp)!\n### Đề mục",
+        )
+        assertEquals(
+            listOf("danh-sách-kiểm-tra", "danh-sách-kiểm-tra-1", "c-c-sharp", "đề-mục"),
+            MarkdownDocument.anchors(headings),
+        )
     }
 
     private fun collect(node: ASTNode, type: org.intellij.markdown.IElementType): List<ASTNode> {

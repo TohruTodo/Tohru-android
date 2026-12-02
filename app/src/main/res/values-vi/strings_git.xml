@@ -70,7 +70,15 @@
     <string name="git_dirty_kind_moved">Chuyển</string>
     <string name="git_dirty_kind_conflicting">Xung đột</string>
     <string name="git_task_title">Nhiệm vụ</string>
-    <string name="git_task_insert_link">Chèn link task</string>
+    <string name="git_task_insert_link">Chèn link...</string>
+    <string name="git_link_title">Chèn link</string>
+    <string name="git_link_task">Task</string>
+    <string name="git_link_heading_current">Đề mục trong tài liệu này</string>
+    <string name="git_link_heading_task">Đề mục ở task khác</string>
+    <string name="git_link_url">URL</string>
+    <string name="git_link_url_label">Nhãn</string>
+    <string name="git_link_insert">Chèn</string>
+    <string name="git_link_no_headings">Không có đề mục</string>
     <string name="git_task_archive">Lưu trữ</string>
     <string name="git_task_toc">Mục lục</string>
     <string name="git_task_loading">Đang tải…</string>
