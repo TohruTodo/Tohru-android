@@ -129,14 +129,7 @@ class SyncController(
             return@run
         }
         if (snapshot.dirtyFiles.isNotEmpty() || snapshot.unpushedCommits > 0) {
-            val fileCount = snapshot.pendingFiles
-            val fileName = snapshot.pendingFileName?.substringAfterLast('/')
-            val scopeLabel = if (fileCount == 1 && fileName != null) {
-                fileName
-            } else {
-                "$fileCount ${if (fileCount == 1) "file" else "files"}"
-            }
-            git.commit("chore(tasks): sync $scopeLabel").getOrThrow()
+            git.commitAuto("sync").getOrThrow()
         }
         when (val pulled = git.pull(rebase = true).getOrThrow()) {
             is PullOutcome.Conflicts -> {

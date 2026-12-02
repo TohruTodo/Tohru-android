@@ -130,6 +130,7 @@ data class GitSnapshot(
     val unpushedCommits: Int = 0,
     val pendingFiles: Int = 0,
     val pendingFileName: String? = null,
+    val pendingKinds: Map<DirtyKind, Int> = emptyMap(),
     val ahead: Int = 0,
     val behind: Int = 0,
     val conflicts: List<String> = emptyList(),
@@ -140,6 +141,7 @@ data class GitSnapshot(
 interface GitSync {
     suspend fun status(): SyncState
     suspend fun commit(message: String): Result<Unit>
+    suspend fun commitAuto(prefix: String): Result<Unit> = commit("chore(tasks): $prefix")
     suspend fun autoCommit(): Result<Unit> = Result.success(Unit)
     suspend fun pull(rebase: Boolean = false): Result<PullOutcome>
     suspend fun pendingSession(): ConflictSession?

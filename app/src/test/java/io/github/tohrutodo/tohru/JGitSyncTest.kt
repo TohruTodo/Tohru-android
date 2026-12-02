@@ -433,7 +433,7 @@ class JGitSyncTest {
         assertEquals(setOf("tasks/1-0001.md", "tasks/2-0002.md"), snapshot.dirtyFiles.toSet())
     }
 
-    @Test fun snapshotPairsAMovedTask() = runBlocking {
+    @Test fun snapshotReportsMovedTaskAsDeleteAndAdd() = runBlocking {
         val git = sync(repoA)
         writeTask(repoA, "1-0001", "one")
         assertSuccess(git.commit("add one"))
@@ -443,11 +443,12 @@ class JGitSyncTest {
 
         val snapshot = git.snapshot()
 
-        assertEquals(listOf("tasks/_done/1-0001_one.md"), snapshot.dirtyFiles)
-        assertEquals(DirtyKind.MOVED, snapshot.dirtyKinds["tasks/_done/1-0001_one.md"])
+        assertEquals(listOf("tasks/1-0001.md", "tasks/_done/1-0001_one.md"), snapshot.dirtyFiles)
+        assertEquals(DirtyKind.REMOVED, snapshot.dirtyKinds["tasks/1-0001.md"])
+        assertEquals(DirtyKind.UNTRACKED, snapshot.dirtyKinds["tasks/_done/1-0001_one.md"])
     }
 
-    @Test fun pendingCountsAMovedTaskOnceAcrossUnpushedCommits() = runBlocking {
+    @Test fun pendingReportsGitDeleteAndAddForMove() = runBlocking {
         val git = sync(repoA)
         writeTask(repoA, "1-0001", "one")
         assertSuccess(git.commit("add one"))
@@ -461,9 +462,11 @@ class JGitSyncTest {
 
         val snapshot = git.snapshot()
 
-        assertEquals(1, snapshot.dirtyFiles.size)
-        assertEquals(1, snapshot.pendingFiles)
-        assertEquals("tasks/_done/1-0001_one.md", snapshot.pendingFileName)
+        assertEquals(2, snapshot.pendingFiles)
+        assertEquals(
+            mapOf(DirtyKind.REMOVED to 1, DirtyKind.UNTRACKED to 1),
+            snapshot.pendingKinds,
+        )
     }
 
     @Test fun pushThenPullCopiesTasks() = runBlocking {
@@ -775,7 +778,7 @@ class JGitSyncTest {
         assertEquals(0, first.dirtyFiles.size)
         assertEquals(1, first.unpushedCommits)
         assertEquals(1, first.pendingFiles)
-        assertEquals("chore(tasks): autosave 1-0001.md", first.lastCommit?.subject)
+        assertEquals("chore(tasks): autosave modified 1-0001.md", first.lastCommit?.subject)
 
         writeTask(repoA, "1-0001", "two")
         assertSuccess(a.autoCommit())
@@ -792,6 +795,138 @@ class JGitSyncTest {
 
         assertSuccess(a.push())
         assertEquals(0, a.snapshot().unpushedCommits)
+    }
+
+    @Test fun autoCommitMessageCountsChangesByKind() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        writeTask(repoA, "3-0003", "three")
+        writeTask(repoA, "4-0004", "four")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+
+        writeTask(repoA, "1-0001", "one-edited", updated = 2_000)
+        writeTask(repoA, "2-0002", "two", updated = 2_000)
+        assertTrue(File(repoA, "tasks/3-0003.md").delete())
+        val done = File(repoA, "tasks/_done").apply { mkdirs() }
+        assertTrue(File(repoA, "tasks/4-0004.md").renameTo(File(done, "4-0004.md")))
+
+        assertSuccess(git.autoCommit())
+
+        assertEquals(
+            "chore(tasks): autosave 1 modified, 1 added, 1 moved, 1 deleted",
+            git.snapshot().lastCommit?.subject,
+        )
+    }
+
+    @Test fun autoCommitNamesASingleMovedTask() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "4-0004", "four")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+        val done = File(repoA, "tasks/_done").apply { mkdirs() }
+        assertTrue(File(repoA, "tasks/4-0004.md").renameTo(File(done, "4-0004.md")))
+
+        assertSuccess(git.autoCommit())
+
+        assertEquals("chore(tasks): autosave moved 4-0004.md", git.snapshot().lastCommit?.subject)
+    }
+
+    @Test fun titleEditCountsAsAddAndDelete() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+        val tasks = File(repoA, "tasks")
+        File(tasks, "1-0001_two.md").writeText(
+            TaskFile.serialize(
+                Task(id = "1-0001", title = "two", created = 1_000, updated = 2_000),
+            ),
+        )
+        assertTrue(File(tasks, "1-0001.md").delete())
+
+        assertSuccess(git.autoCommit())
+
+        assertEquals(
+            "chore(tasks): autosave 1 added, 1 deleted",
+            git.snapshot().lastCommit?.subject,
+        )
+        assertEquals(
+            mapOf(DirtyKind.ADDED to 1, DirtyKind.REMOVED to 1),
+            git.snapshot().pendingKinds,
+        )
+    }
+
+    @Test fun commitAutoSummarizesGitDiff() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        writeTask(repoA, "2-0002", "two")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+
+        writeTask(repoA, "1-0001", "one", updated = 2_000, body = "changed")
+        writeTask(repoA, "2-0002", "two", updated = 2_000, body = "changed")
+        assertSuccess(git.commitAuto("sync"))
+
+        assertEquals("chore(tasks): sync 2 modified", git.snapshot().lastCommit?.subject)
+    }
+
+    @Test fun commitAutoSquashesAutosavesIntoGitSummary() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        writeTask(repoA, "2-0002", "two")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+
+        writeTask(repoA, "1-0001", "one", updated = 2_000, body = "changed")
+        assertSuccess(git.autoCommit())
+        writeTask(repoA, "2-0002", "two", updated = 2_000, body = "changed")
+        assertSuccess(git.autoCommit())
+        assertEquals(2, git.snapshot().unpushedCommits)
+
+        assertSuccess(git.commitAuto("sync"))
+
+        val snapshot = git.snapshot()
+        assertEquals(1, snapshot.unpushedCommits)
+        assertEquals("chore(tasks): sync 2 modified", snapshot.lastCommit?.subject)
+    }
+
+    @Test fun commitAutoCountsTitleEditAsAddAndDelete() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+        val tasks = File(repoA, "tasks")
+        File(tasks, "1-0001_two.md").writeText(
+            TaskFile.serialize(
+                Task(id = "1-0001", title = "two", created = 1_000, updated = 2_000),
+            ),
+        )
+        assertTrue(File(tasks, "1-0001.md").delete())
+
+        assertSuccess(git.commitAuto("sync"))
+
+        assertEquals(
+            "chore(tasks): sync 1 added, 1 deleted",
+            git.snapshot().lastCommit?.subject,
+        )
+    }
+
+    @Test fun snapshotCountsPendingKinds() = runBlocking {
+        val git = sync(repoA)
+        writeTask(repoA, "1-0001", "one")
+        writeTask(repoA, "2-0002", "two")
+        assertSuccess(git.commit("base"))
+        assertSuccess(git.push())
+
+        writeTask(repoA, "1-0001", "one-edited", updated = 2_000)
+        assertSuccess(git.autoCommit())
+        writeTask(repoA, "2-0002", "two-edited", updated = 3_000)
+
+        val snapshot = git.snapshot()
+
+        assertEquals(2, snapshot.pendingFiles)
+        assertEquals(mapOf(DirtyKind.MODIFIED to 2), snapshot.pendingKinds)
     }
 
     @Test fun rebasePullKeepsLinearHistory() = runBlocking {

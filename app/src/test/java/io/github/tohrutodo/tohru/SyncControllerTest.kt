@@ -35,10 +35,20 @@ class SyncControllerTest {
         var pullResult: Result<PullOutcome> = Result.success(PullOutcome.UpToDate)
         var pullCalls = 0
         var snapshotState = GitSnapshot(remoteConfigured = true)
+        val commitMessages = mutableListOf<String>()
+        val autoPrefixes = mutableListOf<String>()
 
         override suspend fun status() = io.github.tohrutodo.tohru.sync.SyncState.Synced
 
-        override suspend fun commit(message: String): Result<Unit> = Result.success(Unit)
+        override suspend fun commit(message: String): Result<Unit> {
+            commitMessages += message
+            return Result.success(Unit)
+        }
+
+        override suspend fun commitAuto(prefix: String): Result<Unit> {
+            autoPrefixes += prefix
+            return Result.success(Unit)
+        }
 
         override suspend fun pull(rebase: Boolean): Result<PullOutcome> {
             pullCalls += 1
@@ -151,6 +161,24 @@ class SyncControllerTest {
         assertEquals("merge_failed", sync.outcome.value?.message)
         assertEquals(SyncAction.SYNC, sync.outcome.value?.action)
         assertEquals(0L, persistence.last)
+    }
+
+    @Test
+    fun syncAsksGitForTheCommitMessage() = runBlocking {
+        val git = FakeGit().apply {
+            snapshotState = GitSnapshot(
+                remoteConfigured = true,
+                dirtyFiles = listOf("tasks/1-0001.md", "tasks/2-0002.md"),
+                pendingFiles = 2,
+            )
+        }
+        val sync = controller(git)
+
+        sync.syncNow()
+        awaitUntil { sync.running.value == null }
+
+        assertEquals(listOf("sync"), git.autoPrefixes)
+        assertTrue(git.commitMessages.isEmpty())
     }
 
     @Test

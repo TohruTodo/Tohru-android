@@ -36,7 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import android.util.Log
 import io.github.tohrutodo.tohru.R
+import io.github.tohrutodo.tohru.sync.DirtyKind
 import io.github.tohrutodo.tohru.sync.GitSnapshot
+import io.github.tohrutodo.tohru.sync.changeScopeLabel
 import io.github.tohrutodo.tohru.sync.syncFailureRes
 
 // Compact Git state card above the manage board. Actions are intentionally
@@ -269,18 +271,11 @@ fun GitPanel(
 fun CommitMessageDialog(
     fileCount: Int,
     fileName: String? = null,
+    kinds: Map<DirtyKind, Int> = emptyMap(),
     onDismiss: () -> Unit,
     onCommit: (String) -> Unit,
 ) {
-    val name = fileName?.substringAfterLast('/')
-    val scope = if (fileCount == 1 && name != null) {
-        name
-    } else {
-        stringResource(
-            if (fileCount == 1) R.string.git_commit_scope_one else R.string.git_commit_scope_many,
-            fileCount,
-        )
-    }
+    val scope = changeScopeLabel(fileCount, fileName, kinds)
     val defaultMessage = stringResource(R.string.git_commit_default_message, scope)
     var message by remember {
         mutableStateOf(defaultMessage)

@@ -791,6 +791,7 @@ fun AppRoot(
                 CommitMessageDialog(
                     fileCount = commitDialogScope?.pendingFiles ?: 0,
                     fileName = commitDialogScope?.pendingFileName,
+                    kinds = commitDialogScope?.pendingKinds.orEmpty(),
                     onDismiss = {
                         commitDialog = false
                         commitDialogScope = null

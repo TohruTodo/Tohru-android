@@ -38,8 +38,6 @@
     <string name="git_commit_dialog_title">Commit local</string>
     <string name="git_commit_message_label">Commit message</string>
     <string name="git_commit_default_message">chore(tasks): update %1$s</string>
-    <string name="git_commit_scope_one">%1$d file</string>
-    <string name="git_commit_scope_many">%1$d files</string>
     <string name="git_cancel">Huỷ</string>
     <string name="git_continue">Tiếp tục</string>
     <string name="git_conflict_title">Xung đột</string>

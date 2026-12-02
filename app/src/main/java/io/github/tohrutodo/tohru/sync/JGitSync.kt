@@ -67,11 +67,15 @@ class JGitSync(
         }
     }
 
-    override suspend fun commit(message: String): Result<Unit> = locked {
+    override suspend fun commit(message: String): Result<Unit> = commitInternal(message, null)
+
+    override suspend fun commitAuto(prefix: String): Result<Unit> = commitInternal(null, prefix)
+
+    private suspend fun commitInternal(message: String?, prefix: String?): Result<Unit> = locked {
         runCatching {
             ensureRepository()
             if (readPending() != null) return@runCatching
-            Git.open(repoDir).use { git -> commitWithSquash(git, message) }
+            Git.open(repoDir).use { git -> commitWithSquash(git, message, prefix ?: "sync") }
         }
     }
 
@@ -352,43 +356,10 @@ class JGitSync(
         return kinds
     }
 
-    // A moved task is a missing old path plus an untracked new path. Pairing
-    // them by frontmatter id keeps one entry per task instead of two.
-    private fun dirtyView(repository: Repository, status: Status): Pair<List<String>, Map<String, DirtyKind>> {
-        val raw = rawDirtyKinds(status).toMutableMap()
-        val moved = pairedMoves(repository, status)
-        if (moved.isNotEmpty()) {
-            raw.keys.removeAll(moved.keys)
-            raw.keys.removeAll(moved.values.toSet())
-            moved.keys.forEach { raw[it] = DirtyKind.MOVED }
-        }
+    private fun dirtyView(status: Status): Pair<List<String>, Map<String, DirtyKind>> {
+        val raw = rawDirtyKinds(status)
         return raw.keys.sorted() to raw
     }
-
-    private fun pairedMoves(repository: Repository, status: Status): Map<String, String> {
-        val deleted = status.removed + status.missing
-        val added = status.added + status.untracked
-        if (deleted.isEmpty() || added.isEmpty()) return emptyMap()
-        val deletedIds = deleted.mapNotNull { path ->
-            indexTaskId(repository, path)?.let { id -> id to path }
-        }.toMap()
-        if (deletedIds.isEmpty()) return emptyMap()
-        return added.mapNotNull { path ->
-            val id = workingTaskId(path) ?: return@mapNotNull null
-            deletedIds[id]?.let { old -> path to old }
-        }.toMap()
-    }
-
-    private fun indexTaskId(repository: Repository, path: String): String? = runCatching {
-        val entry = repository.readDirCache().getEntry(path) ?: return null
-        TaskFile.deserialize(String(repository.open(entry.objectId).bytes, UTF_8))?.id
-    }.getOrNull()
-
-    private fun workingTaskId(path: String): String? = runCatching {
-        val file = File(repoDir, path)
-        if (!file.isFile) return null
-        TaskFile.deserialize(file.readText())?.id
-    }.getOrNull()
 
     private fun readSnapshot(git: Git): GitSnapshot {
         val repository = git.repository
@@ -413,8 +384,8 @@ class JGitSync(
             else -> 0 to 0
         }
         val unpushed = unpushedCommits(repository)
-        val (dirtyFiles, dirtyKinds) = dirtyView(repository, status)
-        val pendingPaths = pendingPaths(repository, unpushed, dirtyFiles)
+        val (dirtyFiles, dirtyKinds) = dirtyView(status)
+        val changes = pendingChanges(repository, dirtyFiles, dirtyKinds)
         return GitSnapshot(
             branch = branch,
             upstream = upstream?.removePrefix("refs/remotes/"),
@@ -422,8 +393,9 @@ class JGitSync(
             dirtyFiles = dirtyFiles,
             dirtyKinds = dirtyKinds,
             unpushedCommits = unpushed.size,
-            pendingFiles = pendingPaths.size,
-            pendingFileName = pendingPaths.singleOrNull(),
+            pendingFiles = changes.size,
+            pendingFileName = changes.singleOrNull()?.path,
+            pendingKinds = changes.groupingBy { it.kind }.eachCount(),
             ahead = ahead,
             behind = behind,
             conflicts = conflicts,
@@ -1193,7 +1165,7 @@ class JGitSync(
         return remote
     }
 
-    private fun commitAll(git: Git, message: String) {
+    private fun commitAll(git: Git, message: String?, prefix: String) {
         git.add().addFilepattern(".").call()
         git.add().setUpdate(true).addFilepattern(".").call()
         if (isClean(git.status().call())) return
@@ -1210,9 +1182,11 @@ class JGitSync(
                 git.reset().setMode(ResetCommand.ResetType.HARD).setRef(headCommit.name).call()
                 return
             }
+            val subject = message
+                ?: "chore(tasks): $prefix ${changeScope(repository, headCommit?.tree, tree)}"
             val builder = CommitBuilder().apply {
                 setTreeId(tree)
-                setMessage(message)
+                setMessage(subject)
                 setAuthor(identity)
                 setCommitter(identity)
                 headCommit?.let { addParentId(it) }
@@ -1230,13 +1204,13 @@ class JGitSync(
         git.reset().setMode(ResetCommand.ResetType.HARD).call()
     }
 
-    private fun commitWithSquash(git: Git, message: String) {
+    private fun commitWithSquash(git: Git, message: String?, prefix: String) {
         val repository = git.repository
         val head = repository.resolve(Constants.HEAD)
         val commits = unpushedCommits(repository)
         val base = unpushedBase(repository)
         if (commits.isEmpty() || base == null) {
-            commitAll(git, message)
+            commitAll(git, message, prefix)
             return
         }
         head?.let { writeRecoveryRef(repository, it) }
@@ -1254,9 +1228,11 @@ class JGitSync(
                 return@use
             }
             val identity = commitIdentity()
+            val subject = message
+                ?: "chore(tasks): $prefix ${changeScope(repository, base.tree, tree)}"
             val builder = CommitBuilder().apply {
                 setTreeId(tree)
-                setMessage(message)
+                setMessage(subject)
                 setAuthor(identity)
                 setCommitter(identity)
                 addParentId(base)
@@ -1344,19 +1320,37 @@ class JGitSync(
         git.add().setUpdate(true).addFilepattern("tasks").call()
         val staged = git.status().call()
         if (staged.added.isEmpty() && staged.changed.isEmpty() && staged.removed.isEmpty()) return
-        val paths = (staged.added + staged.changed + staged.removed).distinct().sorted()
-        val count = paths.size
-        val subject = if (count == 1) {
-            "chore(tasks): autosave ${paths.single().substringAfterLast('/')}"
-        } else {
-            "chore(tasks): autosave $count files"
-        }
+        val subject = "chore(tasks): autosave ${stagedScope(git.repository)}"
         val identity = commitIdentity()
         git.commit()
             .setMessage(subject)
             .setAuthor(identity)
             .setCommitter(identity)
             .call()
+    }
+
+    private fun stagedScope(repository: Repository): String {
+        val head = repository.resolve(Constants.HEAD)
+        val headTree = head?.let { id ->
+            RevWalk(repository).use { walk -> walk.parseCommit(id).tree }
+        }
+        val indexTree = repository.newObjectInserter().use { inserter ->
+            repository.readDirCache().writeTree(inserter)
+        }
+        return changeScope(repository, headTree, indexTree)
+    }
+
+    private fun changeScope(
+        repository: Repository,
+        oldTree: org.eclipse.jgit.lib.AnyObjectId?,
+        newTree: org.eclipse.jgit.lib.AnyObjectId,
+    ): String {
+        val changes = diffEntries(repository, oldTree, newTree)
+        val paths = changes.map { entry ->
+            if (entry.changeType == DiffEntry.ChangeType.DELETE) entry.oldPath else entry.newPath
+        }
+        val kinds = changes.groupingBy { it.changeType.commitKind() }.eachCount()
+        return changeScopeLabel(paths.size, paths.singleOrNull(), kinds)
     }
 
     private fun unpushedBase(repository: Repository): RevCommit? {
@@ -1384,42 +1378,39 @@ class JGitSync(
         }
     }
 
-    // A squash folds every unpushed commit into one commit over the current
-    // worktree. Count that final set: one entry per task id, so a task moved
-    // through several layouts stays one file instead of delete plus add.
-    private fun pendingPaths(
+    // Pending changes come straight from Git: the unpushed range diff for
+    // committed work, with dirty status paths taking precedence.
+    private fun pendingChanges(
         repository: Repository,
-        commits: List<RevCommit>,
         dirtyFiles: List<String>,
-    ): List<String> {
-        val taskPaths = linkedMapOf<String, String>()
-        val otherPaths = linkedSetOf<String>()
-
-        fun add(path: String, id: String?) {
-            if (id == null) otherPaths += path else if (id !in taskPaths) taskPaths[id] = path
-        }
-
-        dirtyFiles.forEach { path ->
-            add(path, workingTaskId(path) ?: indexTaskId(repository, path))
-        }
-        commits.forEach { commit ->
-            val parent = if (commit.parentCount == 0) {
-                null
-            } else {
-                RevWalk(repository).use { walk -> walk.parseCommit(commit.getParent(0)) }
-            }
-            diffEntries(repository, parent?.tree, commit.tree).forEach { entry ->
-                val deleted = entry.newPath == DiffEntry.DEV_NULL
-                val path = if (deleted) entry.oldPath else entry.newPath
-                val tree = if (deleted) parent?.tree else commit.tree
-                add(path, treeTaskId(repository, tree, path))
-            }
-        }
+        dirtyKinds: Map<String, DirtyKind>,
+    ): List<PendingChange> {
         val base = unpushedBase(repository)
-        return (otherPaths + taskPaths.values)
-            .filterNot { path -> base != null && onlyTimestampChanged(repository, base, path) }
-            .sorted()
+        val head = repository.resolve(Constants.HEAD)
+        val changes = linkedMapOf<String, PendingChange>()
+        if (base != null && head != null) {
+            val headTree = RevWalk(repository).use { walk -> walk.parseCommit(head).tree }
+            diffEntries(repository, base.tree, headTree).forEach { entry ->
+                val path = entry.newPath.takeUnless { it == DiffEntry.DEV_NULL } ?: entry.oldPath
+                changes[path] = PendingChange(path, entry.changeType.commitKind())
+            }
+        }
+        dirtyFiles.forEach { path ->
+            changes[path] = PendingChange(path, dirtyKinds[path] ?: DirtyKind.MODIFIED)
+        }
+        return changes.values
+            .filterNot { change -> base != null && onlyTimestampChanged(repository, base, change.path) }
+            .sortedBy { it.path }
     }
+
+    private fun DiffEntry.ChangeType.commitKind(): DirtyKind = when (this) {
+        DiffEntry.ChangeType.ADD, DiffEntry.ChangeType.COPY -> DirtyKind.ADDED
+        DiffEntry.ChangeType.DELETE -> DirtyKind.REMOVED
+        DiffEntry.ChangeType.MODIFY -> DirtyKind.MODIFIED
+        DiffEntry.ChangeType.RENAME -> DirtyKind.MOVED
+    }
+
+    private data class PendingChange(val path: String, val kind: DirtyKind)
 
     // A task that matches the upstream file apart from the updated line is
     // dropped by the squash, so it does not count as a pending change.
@@ -1432,15 +1423,6 @@ class JGitSync(
         val previous = runCatching { repository.open(baseId).bytes }.getOrNull() ?: return false
         return timestampFreeText(current) == timestampFreeText(previous)
     }
-
-    private fun treeTaskId(repository: Repository, tree: org.eclipse.jgit.lib.AnyObjectId?, path: String): String? =
-        runCatching {
-            if (tree == null) return null
-            TreeWalk.forPath(repository, path, tree)?.use { walk ->
-                val bytes = repository.open(walk.getObjectId(0)).bytes
-                TaskFile.deserialize(String(bytes, UTF_8))?.id
-            }
-        }.getOrNull()
 
     private fun writeRecoveryRef(repository: Repository, head: ObjectId) {
         val stamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT).format(Date())
