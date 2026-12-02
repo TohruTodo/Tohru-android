@@ -82,8 +82,9 @@ Body text in Markdown.
   Markdown checklist. The Archive screen restores or deletes selections.
 - Dragging reorders siblings only. The result is stored in `_order.json` and
   overrides the automatic order.
-- Undo and redo cover task changes. The raw editor keeps its own text
-  history.
+- Undo and redo in the detail top bar cover the draft title and body on both
+  pages. Task-level history is in the add-task FAB.
+- Ctrl+Z, Ctrl+Shift+Z, and Ctrl+Y work in the editor and on the main screen.
 
 ### Markdown
 
@@ -91,8 +92,8 @@ Body text in Markdown.
   blocks, and local checklists.
 - Ticking a checklist writes the edited body back. The task done state does not
   change.
-- The editor has a task picker that inserts the current title and relative link
-  at the cursor.
+- The insert-link menu inserts a task, a heading in this document, a heading in
+  another task, or a URL with an optional label at the cursor.
 - A missing link target renders as `file not found` and keeps the link.
 
 ### Archive

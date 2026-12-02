@@ -30,7 +30,7 @@ you choose to.
 ### Features
 
 - Groups, topics, done and archive folders
-- Markdown descriptions, checklists, and relative task links
+- Markdown descriptions, checklists, and links
 - Quick add and a quick task overlay
 - Search, group filters, manual ordering
 - Local commits and explicit Git fetch, pull, push, and sync

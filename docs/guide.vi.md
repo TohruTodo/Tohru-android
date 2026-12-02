@@ -84,11 +84,11 @@ Nội dung Markdown.
   xoá các mục đã chọn.
 - Kéo chỉ đổi thứ tự các mục cùng cấp. Kết quả lưu trong `_order.json` và được
   ưu tiên hơn thứ tự tự động.
-- Hoàn tác và làm lại áp dụng cho thay đổi nhiệm vụ và README. Thanh trên cùng
-  hiển thị cả hai thao tác. Ở màn hình chính, Ctrl+Z, Ctrl+Shift+Z và Ctrl+Y
-  cũng hoạt động.
-- Trình sửa thô giữ lịch sử văn bản riêng cho tiêu đề và nội dung.
-- Lịch sử hoàn tác bị xoá sau khi pull, chuyển branch hoặc xử lý xung đột.
+- Hoàn tác và làm lại trên thanh trên cùng của màn hình chi tiết áp dụng cho
+  tiêu đề và nội dung nháp ở cả trang sửa và trang đọc. Lịch sử cấp nhiệm vụ
+  nằm ở nút thêm nhiệm vụ.
+- Ctrl+Z, Ctrl+Shift+Z và Ctrl+Y hoạt động trong trình sửa và ở màn hình chính.
+- Lịch sử cấp nhiệm vụ bị xoá sau khi pull, chuyển branch hoặc xử lý xung đột.
 
 ### Markdown
 
@@ -96,8 +96,8 @@ Nội dung Markdown.
   danh sách kiểm cục bộ.
 - Đánh dấu một mục trong danh sách kiểm sẽ ghi lại nội dung đã sửa. Trạng thái
   xong của nhiệm vụ không đổi.
-- Trình sửa có bộ chọn nhiệm vụ để chèn tiêu đề và liên kết tương đối tại vị trí
-  con trỏ.
+- Menu chèn liên kết chèn nhiệm vụ, đề mục trong tài liệu này, đề mục ở nhiệm
+  vụ khác, hoặc URL kèm nhãn tuỳ chọn tại vị trí con trỏ.
 - Liên kết trỏ tới tệp không tồn tại hiển thị là `file not found` và giữ nguyên
   đích liên kết.
 

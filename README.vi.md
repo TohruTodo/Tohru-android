@@ -30,7 +30,7 @@ với bất kỳ remote Git nào.
 ### Tính năng
 
 - Nhóm, chủ đề, thư mục hoàn thành và lưu trữ
-- Mô tả Markdown, checklist và liên kết task tương đối
+- Mô tả Markdown, checklist và liên kết
 - Thêm nhanh và bảng task nhanh trên ứng dụng khác
 - Tìm kiếm, lọc theo nhóm, sắp xếp thủ công
 - Commit cục bộ và fetch, pull, push, sync thủ công
