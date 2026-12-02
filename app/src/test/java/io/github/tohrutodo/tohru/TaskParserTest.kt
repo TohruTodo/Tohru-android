@@ -163,4 +163,69 @@ class TaskParserTest {
         assertEquals("work(ui):", TaskParser.formatPrefix("work", "ui"))
         assertNull(TaskParser.formatPrefix("inbox", null))
     }
+
+    @Test fun formatDraftKeepsPrefixForEmptyBody() {
+        assertEquals("work: ", TaskParser.formatDraft("work", null, ""))
+        assertEquals("work(ui): ", TaskParser.formatDraft("work", "ui", " "))
+        assertEquals("", TaskParser.formatDraft("inbox", "ui", ""))
+    }
+
+    @Test fun formatDraftWritesBodyAfterPrefix() {
+        assertEquals("work(ui): fix layout", TaskParser.formatDraft("work", "ui", " fix layout "))
+        assertEquals("fix layout", TaskParser.formatDraft(null, null, "fix layout"))
+    }
+
+    @Test fun draftDetectsJustOpenedTopic() {
+        val draft = TaskParser.parseDraft("work(")
+        assertEquals("work", draft.title.prefix)
+        assertNull(draft.title.topic)
+        assertEquals("", draft.title.body)
+        assertEquals(true, draft.editingTopic)
+    }
+
+    @Test fun draftDetectsOpenTopicText() {
+        val draft = TaskParser.parseDraft("work(ui")
+        assertEquals("work", draft.title.prefix)
+        assertEquals("ui", draft.title.topic)
+        assertEquals("", draft.title.body)
+        assertEquals(true, draft.editingTopic)
+    }
+
+    @Test fun draftAcceptsClosedTopicWithoutColon() {
+        val draft = TaskParser.parseDraft("work(ui) fix layout")
+        assertEquals("work", draft.title.prefix)
+        assertEquals("ui", draft.title.topic)
+        assertEquals("fix layout", draft.title.body)
+        assertEquals(true, draft.editingTopic)
+    }
+
+    @Test fun draftRecognizesCompleteTopicSyntax() {
+        val draft = TaskParser.parseDraft("work(ui): fix layout")
+        assertEquals("work", draft.title.prefix)
+        assertEquals("ui", draft.title.topic)
+        assertEquals("fix layout", draft.title.body)
+        assertEquals(true, draft.editingTopic)
+    }
+
+    @Test fun draftGroupOnlyIsNotTopicEditing() {
+        val draft = TaskParser.parseDraft("work: fix layout")
+        assertEquals("work", draft.title.prefix)
+        assertNull(draft.title.topic)
+        assertEquals("fix layout", draft.title.body)
+        assertEquals(false, draft.editingTopic)
+    }
+
+    @Test fun draftRejectsInboxAndUrlTopicHeads() {
+        assertEquals(false, TaskParser.parseDraft("inbox(ui): task").editingTopic)
+        assertNull(TaskParser.parseDraft("inbox(ui): task").title.prefix)
+        assertEquals(false, TaskParser.parseDraft("http(ui): task").editingTopic)
+        assertNull(TaskParser.parseDraft("http(ui): task").title.prefix)
+    }
+
+    @Test fun draftKeepsPlainText() {
+        val draft = TaskParser.parseDraft("fix layout")
+        assertNull(draft.title.prefix)
+        assertEquals("fix layout", draft.title.body)
+        assertEquals(false, draft.editingTopic)
+    }
 }

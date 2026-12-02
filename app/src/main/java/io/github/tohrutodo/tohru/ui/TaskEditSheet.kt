@@ -56,10 +56,13 @@ fun TaskEditSheet(
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
-    val parsed = remember(title.text) { TaskParser.parse(title.text) }
+    val draft = remember(title.text) { TaskParser.parseDraft(title.text) }
+    val parsed = draft.title
     var selectedGroup by rememberSaveable(task.id) { mutableStateOf(task.parsed.prefix) }
     var selectedTopic by rememberSaveable(task.id) { mutableStateOf(task.parsed.topic) }
-    var expandedGroup by rememberSaveable(task.id) { mutableStateOf<String?>(null) }
+    var expandedGroup by rememberSaveable(task.id) {
+        mutableStateOf(task.parsed.prefix.takeIf { task.parsed.topic != null })
+    }
 
     LaunchedEffect(parsed.prefix, parsed.topic) {
         selectedGroup = parsed.prefix
@@ -68,7 +71,7 @@ fun TaskEditSheet(
 
     fun applyTitle(group: String?, topic: String?) {
         if (title.text.isBlank()) return
-        val next = TaskParser.format(group, topic, parsed.body)
+        val next = TaskParser.formatDraft(group, topic, draft.title.body)
         if (next == title.text) return
         titleHistory.record(title)
         title = TextFieldValue(next, TextRange(next.length))
@@ -151,10 +154,13 @@ fun TaskEditSheet(
                 value = title,
                 onValueChange = { next ->
                     if (next.text != title.text) titleHistory.record(title)
-                    val nextParsed = TaskParser.parse(next.text)
-                    if (nextParsed.prefix != parsed.prefix || nextParsed.topic != parsed.topic) {
-                        expandedGroup = null
-                    }
+                    val previous = TaskParser.parseDraft(title.text)
+                    val nextDraft = TaskParser.parseDraft(next.text)
+                    expandedGroup = GroupTopicSelectionLogic.nextExpandedGroup(
+                        previous = previous,
+                        next = nextDraft,
+                        current = expandedGroup,
+                    )
                     title = next
                 },
                 label = { Text(stringResource(R.string.ui_title_label)) },

@@ -1,5 +1,7 @@
 package io.github.tohrutodo.tohru.ui
 
+import io.github.tohrutodo.tohru.task.ParsedDraft
+
 // Result of a group or topic chip action in the quick editor.
 data class GroupTopicSelection(
     val group: String?,
@@ -47,5 +49,19 @@ object GroupTopicSelectionLogic {
         } else {
             GroupTopicSelection(scope, topic = target, expandedGroup = expandedGroup)
         }
+    }
+
+    // The topic row follows the title draft. A typed topic segment opens its
+    // group; changing scope without one hides the row; other edits keep the
+    // row as the user left it.
+    fun nextExpandedGroup(
+        previous: ParsedDraft,
+        next: ParsedDraft,
+        current: String?,
+    ): String? {
+        next.title.prefix?.takeIf { next.editingTopic }?.let { return it }
+        val scopeChanged = previous.title.prefix != next.title.prefix ||
+            previous.title.topic != next.title.topic
+        return if (scopeChanged) null else current
     }
 }

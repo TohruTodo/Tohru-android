@@ -8,6 +8,10 @@ package io.github.tohrutodo.tohru.task
 // Vietnamese and other scripts stay usable.
 data class ParsedTitle(val prefix: String?, val topic: String?, val body: String)
 
+// A draft may hold an unfinished topic segment such as "work(ui" or
+// "work(ui)" before the colon is typed.
+data class ParsedDraft(val title: ParsedTitle, val editingTopic: Boolean)
+
 object TaskParser {
     const val INBOX = "inbox"
 
@@ -18,6 +22,8 @@ object TaskParser {
     private const val TOPIC = """$LETTER+(?:[ _-]+$LETTER+)*"""
     private val pattern = Regex("""^($PREFIX)(?:\(($TOPIC)\))?:\s*(.+)$""")
     private val editablePattern = Regex("""^($PREFIX)(?:\(($TOPIC)\))?:\s*(.*)$""")
+    private val draftTopicOpen = Regex("""^($PREFIX)\(([^)]*)$""")
+    private val draftTopicClosed = Regex("""^($PREFIX)\(([^)]*)\)\s*(.*)$""")
     private val timePattern = Regex("""^\d{1,2}:\d{2}(?:\s|$)""")
     private val schemePrefixes = setOf(
         "http", "https", "ftp", "file", "mailto", "tel", "data", "javascript",
@@ -39,6 +45,30 @@ object TaskParser {
     // Draft editors need to recognize a prefix before the user has typed the
     // task body, so "work: " still parses as group "work" with an empty body.
     fun parseEditable(raw: String): ParsedTitle = parse(raw, allowEmptyBody = true)
+
+    // Editors also recognize a topic segment while it is still open. The
+    // title body excludes the typed segment so chip actions can replace it.
+    fun parseDraft(raw: String): ParsedDraft {
+        val editable = parseEditable(raw)
+        if (editable.topic != null) return ParsedDraft(editable, editingTopic = true)
+        val trimmed = raw.trim()
+        draftTopicClosed.matchEntire(trimmed)?.let { match ->
+            val prefix = draftGroup(match.groupValues[1]) ?: return@let
+            val body = match.groupValues[3].trimStart().removePrefix(":").trimStart()
+            return ParsedDraft(
+                ParsedTitle(prefix, TaskName.topic(match.groupValues[2]), body),
+                editingTopic = true,
+            )
+        }
+        draftTopicOpen.matchEntire(trimmed)?.let { match ->
+            val prefix = draftGroup(match.groupValues[1]) ?: return@let
+            return ParsedDraft(
+                ParsedTitle(prefix, TaskName.topic(match.groupValues[2]), ""),
+                editingTopic = true,
+            )
+        }
+        return ParsedDraft(editable, editingTopic = false)
+    }
 
     private fun parse(raw: String, allowEmptyBody: Boolean): ParsedTitle {
         val trimmed = raw.trim()
@@ -75,6 +105,20 @@ object TaskParser {
         if (text.isEmpty()) return ""
         val head = formatPrefix(prefix, topic) ?: return text
         return "$head $text"
+    }
+
+    // Chip actions in draft editors keep the prefix while the body is still
+    // empty, so tapping a topic does not erase the typed group.
+    fun formatDraft(prefix: String?, topic: String?, body: String): String {
+        val text = body.trim()
+        val head = formatPrefix(prefix, topic) ?: return text
+        return if (text.isEmpty()) "$head " else "$head $text"
+    }
+
+    private fun draftGroup(raw: String): String? {
+        val prefix = TaskName.group(raw) ?: return null
+        if (prefix in schemePrefixes || prefix in inboxAliases) return null
+        return prefix
     }
 
     // Normalization for the documented title grammar; not semantic matching.

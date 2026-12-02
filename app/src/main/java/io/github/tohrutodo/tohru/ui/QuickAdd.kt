@@ -56,13 +56,8 @@ fun QuickAddSheet(
     val haptics = LocalHapticFeedback.current
 
     fun applySelection(selection: GroupTopicSelection) {
-        val body = TaskParser.parseEditable(title.text).body
-        val prefix = TaskParser.formatPrefix(selection.group, selection.topic)
-        val next = when {
-            prefix == null -> body
-            body.isEmpty() -> "$prefix "
-            else -> "$prefix $body"
-        }
+        val body = TaskParser.parseDraft(title.text).title.body
+        val next = TaskParser.formatDraft(selection.group, selection.topic, body)
         if (next != title.text) {
             title = TextFieldValue(next, TextRange(next.length))
         }
@@ -105,7 +100,7 @@ fun QuickAddSheet(
     fun commit() {
         if (consumed) return
         consumed = true
-        val parsed = TaskParser.parseEditable(title.text)
+        val parsed = TaskParser.parseDraft(title.text).title
         val composed = if (selectedGroup != null || selectedTopic != null) {
             TaskParser.format(selectedGroup, selectedTopic, parsed.body)
         } else {
@@ -143,10 +138,16 @@ fun QuickAddSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { next ->
+                    val previous = TaskParser.parseDraft(title.text)
+                    val draft = TaskParser.parseDraft(next.text)
+                    expandedGroup = GroupTopicSelectionLogic.nextExpandedGroup(
+                        previous = previous,
+                        next = draft,
+                        current = expandedGroup,
+                    )
+                    selectedGroup = draft.title.prefix
+                    selectedTopic = draft.title.topic
                     title = next
-                    val parsed = TaskParser.parseEditable(next.text)
-                    selectedGroup = parsed.prefix
-                    selectedTopic = parsed.topic
                 },
                 label = { Text(stringResource(R.string.ui_quick_add_hint)) },
                 singleLine = true,
