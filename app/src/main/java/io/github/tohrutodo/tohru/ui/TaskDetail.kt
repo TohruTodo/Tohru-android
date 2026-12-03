@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -204,6 +210,7 @@ fun TaskDetailScreen(
     var showOutline by remember { mutableStateOf(false) }
     var showMoreActions by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
@@ -378,8 +385,12 @@ fun TaskDetailScreen(
         )
     }
 
-    fun closeTopicsOnTitleFocus() {
+    fun closeTopicsOnFocus() {
         if (currentParsed.topic == null || expandedGroup != currentParsed.prefix) expandedGroup = null
+    }
+
+    fun exitTitleEditing() {
+        contentFocus.requestFocus()
     }
 
     val markdownState = rememberMarkdownState(draftBody, retainState = true)
@@ -593,19 +604,6 @@ fun TaskDetailScreen(
                         onExit()
                     },
                     actions = {
-                        TohruIconButton(
-                            icon = if (editing) R.drawable.ic_preview else R.drawable.ic_edit,
-                            description = stringResource(
-                                if (editing) R.string.ui_preview else R.string.ui_edit,
-                            ),
-                            onClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        if (editing) DETAIL_PREVIEW else DETAIL_EDIT,
-                                    )
-                                }
-                            },
-                        )
                         if (canUndoDraft) {
                             TohruIconButton(
                                 icon = R.drawable.ic_undo,
@@ -620,6 +618,19 @@ fun TaskDetailScreen(
                                 onClick = ::redoDraft,
                             )
                         }
+                        TohruIconButton(
+                            icon = if (editing) R.drawable.ic_preview else R.drawable.ic_edit,
+                            description = stringResource(
+                                if (editing) R.string.ui_preview else R.string.ui_edit,
+                            ),
+                            onClick = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        if (editing) DETAIL_PREVIEW else DETAIL_EDIT,
+                                    )
+                                }
+                            },
+                        )
                         if (editing || hasHeadings || showArchive) {
                             Box {
                                 TohruIconButton(
@@ -750,7 +761,9 @@ fun TaskDetailScreen(
             state = pagerState,
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .focusRequester(contentFocus)
+                .focusable(),
             beyondViewportPageCount = 1,
         ) { page ->
             val pageEditable = page == DETAIL_EDIT
@@ -772,9 +785,21 @@ fun TaskDetailScreen(
                 onSelectGroup = ::selectGroup,
                 onExpandGroup = ::expandGroup,
                 onSelectTopic = ::selectTopic,
-                titleModifier = Modifier.onFocusChanged {
-                    if (it.isFocused) closeTopicsOnTitleFocus()
-                },
+                titleModifier = Modifier
+                    .onFocusChanged {
+                        if (it.isFocused) closeTopicsOnFocus()
+                    }
+                    .onPreviewKeyEvent { event ->
+                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (event.type == KeyEventType.KeyDown && enter) {
+                            exitTitleEditing()
+                            true
+                        } else {
+                            false
+                        }
+                    },
+                onBodyFocus = ::closeTopicsOnFocus,
+                onTitleDone = ::exitTitleEditing,
                 hasChips = hasChips,
                 documentChips = documentChips,
                 documentRoot = documentRoot,
@@ -784,7 +809,11 @@ fun TaskDetailScreen(
                 titleEditable = titleEditable,
                 highlightRanges = if (pageEditable) searchMatches else emptyList(),
                 activeHighlight = if (pageEditable) activeSearchIndex else -1,
-                onTitleChange = { next ->
+                onTitleChange = { raw ->
+                    val next = raw
+                        .replace('\n', ' ')
+                        .replace('\r', ' ')
+                        .replace('\t', ' ')
                     if (next != title) {
                         recordDraft()
                         expandedGroup = GroupTopicSelectionLogic.nextExpandedGroup(
@@ -1126,6 +1155,8 @@ private fun DetailPage(
     onExpandGroup: (String) -> Unit,
     onSelectTopic: (String) -> Unit,
     titleModifier: Modifier,
+    onBodyFocus: () -> Unit,
+    onTitleDone: () -> Unit,
     hasChips: Boolean,
     documentChips: List<String>,
     documentRoot: Boolean,
@@ -1218,6 +1249,7 @@ private fun DetailPage(
                     modifier = titleModifier,
                     onUndo = onUndo,
                     onRedo = onRedo,
+                    onDone = onTitleDone,
                 )
             } else {
                 Text(
@@ -1236,6 +1268,9 @@ private fun DetailPage(
                     onValueChange = onBodyValueChange,
                     style = MaterialTheme.typography.bodyLarge,
                     minHeight = 240.dp,
+                    modifier = Modifier.onFocusChanged {
+                        if (it.isFocused) onBodyFocus()
+                    },
                     onTextLayout = onBodyTextLayout,
                     onUndo = onUndo,
                     onRedo = onRedo,
@@ -1319,10 +1354,20 @@ private fun PlainField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onDone: (() -> Unit)? = null,
 ) {
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (field.text != value) {
+            field = TextFieldValue(value, TextRange(value.length))
+        }
+    }
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = field,
+        onValueChange = { next ->
+            field = next
+            onValueChange(next.text)
+        },
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
@@ -1330,6 +1375,10 @@ private fun PlainField(
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = onTextLayout,
+        keyboardOptions = KeyboardOptions(
+            imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
     )
 }
 
@@ -1339,6 +1388,7 @@ private fun MarkdownField(
     onValueChange: (TextFieldValue) -> Unit,
     style: TextStyle,
     minHeight: Dp = 0.dp,
+    modifier: Modifier = Modifier,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
@@ -1373,7 +1423,7 @@ private fun MarkdownField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .historyKeys(onUndo, onRedo),

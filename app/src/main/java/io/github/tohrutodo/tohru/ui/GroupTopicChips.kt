@@ -33,12 +33,16 @@ fun GroupTopicChips(
     onTopicClick: (String) -> Unit,
 ) {
     val groups = remember(prefixes, selectedGroup) {
-        if (selectedGroup != null && selectedGroup !in prefixes) prefixes + selectedGroup else prefixes
+        if (selectedGroup != null && selectedGroup !in prefixes) {
+            listOf(selectedGroup) + prefixes
+        } else {
+            prefixes
+        }
     }
     val topics = expandedGroup?.let { topicsByGroup[it] }.orEmpty()
     val topicChips = remember(topics, selectedTopic, expandedGroup, selectedGroup) {
         if (expandedGroup == selectedGroup && selectedTopic != null && selectedTopic !in topics) {
-            topics + selectedTopic
+            listOf(selectedTopic) + topics
         } else {
             topics
         }

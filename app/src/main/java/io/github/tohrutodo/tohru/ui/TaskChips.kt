@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -89,7 +88,6 @@ internal fun TaskScopeChip(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .widthIn(min = 48.dp)
             .clip(MaterialTheme.shapes.small)
             .combinedClickable(
                 onClick = onClick,

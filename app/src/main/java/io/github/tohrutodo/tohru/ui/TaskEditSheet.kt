@@ -51,8 +51,6 @@ fun TaskEditSheet(
     var body by rememberSaveable(task.id, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(task.body, TextRange(task.body.length)))
     }
-    val titleHistory = remember(task.id) { ValueHistory<TextFieldValue>() }
-    val bodyHistory = remember(task.id) { ValueHistory<TextFieldValue>() }
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
@@ -70,10 +68,8 @@ fun TaskEditSheet(
     }
 
     fun applyTitle(group: String?, topic: String?) {
-        if (title.text.isBlank()) return
         val next = TaskParser.formatDraft(group, topic, draft.title.body)
         if (next == title.text) return
-        titleHistory.record(title)
         title = TextFieldValue(next, TextRange(next.length))
     }
 
@@ -151,7 +147,6 @@ fun TaskEditSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { next ->
-                    if (next.text != title.text) titleHistory.record(title)
                     val previous = TaskParser.parseDraft(title.text)
                     val nextDraft = TaskParser.parseDraft(next.text)
                     expandedGroup = GroupTopicSelectionLogic.nextExpandedGroup(
@@ -170,28 +165,17 @@ fun TaskEditSheet(
                 }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .historyKeys(
-                        onUndo = { titleHistory.undo(title)?.let { title = it } },
-                        onRedo = { titleHistory.redo(title)?.let { title = it } },
-                    )
                     .onFocusChanged { closeTopicsOnFocus(it.isFocused) }
                     .focusRequester(titleFocus),
             )
             OutlinedTextField(
                 value = body,
-                onValueChange = { next ->
-                    if (next.text != body.text) bodyHistory.record(body)
-                    body = next
-                },
+                onValueChange = { next -> body = next },
                 label = { Text(stringResource(R.string.ui_description_markdown)) },
                 minLines = 3,
                 maxLines = 8,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .historyKeys(
-                        onUndo = { bodyHistory.undo(body)?.let { body = it } },
-                        onRedo = { bodyHistory.redo(body)?.let { body = it } },
-                    )
                     .onFocusChanged { closeTopicsOnFocus(it.isFocused) },
             )
         }
