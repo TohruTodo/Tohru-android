@@ -31,8 +31,9 @@ you choose to.
 
 - Groups, topics, done and archive folders
 - Markdown descriptions, checklists, and links
-- Quick add and a quick task overlay
-- Search, group filters, manual ordering
+- Detail editor with Markdown preview, outline, and find
+- Quick add, quick edit, and a quick task overlay
+- Search, group and topic filters, manual ordering
 - Local commits and explicit Git fetch, pull, push, and sync
 - Conflict handling with both sides preserved
 - ZIP import and export

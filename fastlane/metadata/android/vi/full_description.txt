@@ -7,8 +7,9 @@ với bất kỳ remote Git nào.
 Tính năng:
 - Nhóm, chủ đề, thư mục hoàn thành và lưu trữ
 - Mô tả Markdown, checklist và liên kết task tương đối
-- Thêm nhanh và bảng task nhanh trên ứng dụng khác
-- Tìm kiếm, lọc theo nhóm, sắp xếp thủ công
+- Trình sửa chi tiết với xem trước Markdown, mục lục và tìm kiếm
+- Thêm nhanh, sửa nhanh và bảng task nhanh trên ứng dụng khác
+- Tìm kiếm, lọc theo nhóm và chủ đề, sắp xếp thủ công
 - Commit cục bộ và fetch, pull, push, sync thủ công
 - Xử lý xung đột, giữ lại cả hai phía
 - Nhập và xuất ZIP

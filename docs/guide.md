@@ -66,24 +66,29 @@ Body text in Markdown.
   the same page.
 - **Tasks** shows a tree of groups, topics, and ungrouped tasks. A collapsible
   **Done** section closes the tree.
-- Search matches group, topic, title, and body. Group filters are multi-select.
+- Search matches group, topic, title, and body.
+- Group and topic filters are multi-select.
 - Switch boards with a swipe or the bottom bar.
 
 ### Editing
 
-- Tap a card to edit the title and description in a sheet.
+- Tap a card to edit the title, description, group, and topic.
 - Swipe a card to reveal the edit action. A full pull opens the task.
-- Long-press a card or a group header to start selection.
-- The detail screen opens on the raw editor and swipes into the read view. Both
-  sides share the same header and body layout.
+- Long-press a card or group header to select.
+- The selection menu opens the detail editor when one task is selected.
+- The detail screen opens on the editor and swipes into the read view.
+- Both views share the header and body layout.
+- The top bar toggles the editor and preview.
+- Find searches the current draft.
 - A table-of-contents button draws the title and headings as a tree.
 - Drafts save when you leave the screen or send the app to the background.
 - Selection supports done state, copy, archive, and drag reorder. Copy writes a
   Markdown checklist. The Archive screen restores or deletes selections.
 - Dragging reorders siblings only. The result is stored in `_order.json` and
   overrides the automatic order.
-- Undo and redo in the detail top bar cover the draft title and body on both
-  pages. Task-level history is in the add-task FAB.
+- Detail undo and redo cover the draft title and body.
+- Long-press the add-task FAB for sync and task-level undo/redo.
+- The FAB also opens a new task in the detail editor, with the title focused.
 - Ctrl+Z, Ctrl+Shift+Z, and Ctrl+Y work in the editor and on the main screen.
 
 ### Markdown

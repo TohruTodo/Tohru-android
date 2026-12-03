@@ -1,7 +1,7 @@
 # Template for fdroiddata/metadata/io.github.tohrutodo.tohru.yml.
 # Replace REPLACE_WITH_TAG_COMMIT before opening the merge request.
 Categories:
-  - Productivity
+  - Task
 License: GPL-3.0-or-later
 AuthorName: CleveTok3125
 SourceCode: https://github.com/TohruTodo/Tohru-android

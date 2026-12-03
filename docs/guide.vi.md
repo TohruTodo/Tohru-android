@@ -66,17 +66,20 @@ Nội dung Markdown.
   trong từng thư mục cũng nằm trong trang này.
 - **Nhiệm vụ** hiển thị cây nhóm, chủ đề và nhiệm vụ chưa phân nhóm. Mục **Đã
   xong** thu gọn được và nằm cuối cây.
-- Tìm kiếm khớp nhóm, chủ đề, tiêu đề và nội dung. Bộ lọc nhóm cho phép chọn
-  nhiều mục.
+- Tìm kiếm khớp nhóm, chủ đề, tiêu đề và nội dung.
+- Bộ lọc nhóm và chủ đề cho phép chọn nhiều mục.
 - Chuyển bảng bằng thao tác vuốt hoặc thanh dưới.
 
 ### Chỉnh sửa
 
-- Chạm vào thẻ để sửa tiêu đề và mô tả trong một sheet.
+- Chạm vào thẻ để sửa tiêu đề, mô tả, nhóm và chủ đề.
 - Vuốt thẻ để hiện nút sửa. Vuốt hết cỡ sẽ mở nhiệm vụ.
-- Nhấn giữ thẻ hoặc tiêu đề nhóm để bắt đầu chọn.
-- Màn hình chi tiết mở ở chế độ sửa và vuốt sang chế độ đọc. Hai bên dùng chung
-  bố cục phần đầu và nội dung.
+- Nhấn giữ thẻ hoặc tiêu đề nhóm để chọn.
+- Menu chọn mở trình sửa chi tiết khi chọn đúng một nhiệm vụ.
+- Màn hình chi tiết mở ở chế độ sửa và vuốt sang chế độ đọc.
+- Hai chế độ dùng chung bố cục phần đầu và nội dung.
+- Thanh trên cùng chuyển giữa sửa và xem trước.
+- Nút tìm kiếm tìm trong bản nháp.
 - Nút mục lục vẽ tiêu đề và các đề mục thành cây.
 - Bản nháp được lưu khi rời màn hình hoặc đưa ứng dụng xuống nền.
 - Chế độ chọn hỗ trợ đổi trạng thái xong, sao chép, lưu trữ và kéo đổi thứ
@@ -84,9 +87,9 @@ Nội dung Markdown.
   xoá các mục đã chọn.
 - Kéo chỉ đổi thứ tự các mục cùng cấp. Kết quả lưu trong `_order.json` và được
   ưu tiên hơn thứ tự tự động.
-- Hoàn tác và làm lại trên thanh trên cùng của màn hình chi tiết áp dụng cho
-  tiêu đề và nội dung nháp ở cả trang sửa và trang đọc. Lịch sử cấp nhiệm vụ
-  nằm ở nút thêm nhiệm vụ.
+- Hoàn tác và làm lại trong chi tiết áp dụng cho tiêu đề và nội dung nháp.
+- Nhấn giữ nút thêm nhiệm vụ để mở đồng bộ và hoàn tác/làm lại cấp nhiệm vụ.
+- Nút này cũng mở nhiệm vụ mới trong trình sửa chi tiết, với con trỏ ở dòng tiêu đề.
 - Ctrl+Z, Ctrl+Shift+Z và Ctrl+Y hoạt động trong trình sửa và ở màn hình chính.
 - Lịch sử cấp nhiệm vụ bị xoá sau khi pull, chuyển branch hoặc xử lý xung đột.
 
