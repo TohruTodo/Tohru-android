@@ -593,6 +593,19 @@ fun TaskDetailScreen(
                         onExit()
                     },
                     actions = {
+                        TohruIconButton(
+                            icon = if (editing) R.drawable.ic_preview else R.drawable.ic_edit,
+                            description = stringResource(
+                                if (editing) R.string.ui_preview else R.string.ui_edit,
+                            ),
+                            onClick = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        if (editing) DETAIL_PREVIEW else DETAIL_EDIT,
+                                    )
+                                }
+                            },
+                        )
                         if (canUndoDraft) {
                             TohruIconButton(
                                 icon = R.drawable.ic_undo,

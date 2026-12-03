@@ -382,6 +382,22 @@ fun MainScreen(
                     onCopy = if (selectedIds.isNotEmpty()) ::copySelected else null,
                     menuActions = { dismiss ->
                         if (selectedIds.isNotEmpty()) {
+                            if (selectedIds.size == 1) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.ui_edit_detail)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_edit),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        dismiss()
+                                        onExitEdit()
+                                        onOpenDetail(selectedIds.first())
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_archive)) },
                                 leadingIcon = {
