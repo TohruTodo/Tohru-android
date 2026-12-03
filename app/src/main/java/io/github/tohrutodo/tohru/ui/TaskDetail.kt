@@ -164,6 +164,7 @@ fun TaskDetailScreen(
     showMeta: Boolean = true,
     showTitle: Boolean = true,
     titleEditable: Boolean = true,
+    autoFocusTitle: Boolean = false,
     linkBasePath: String? = null,
 ) {
     var title by rememberSaveable(taskId) { mutableStateOf(task?.title) }
@@ -211,6 +212,7 @@ fun TaskDetailScreen(
     var showMoreActions by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
+    val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
@@ -331,6 +333,7 @@ fun TaskDetailScreen(
     fun archiveCurrent() {
         val loaded = task ?: return
         val currentTitle = title ?: return
+        if (currentTitle.isBlank()) return
         val currentBody = body.orEmpty()
         val dirty = currentTitle.isNotBlank() &&
             TaskEditor.needsSave(loaded, currentTitle, currentBody)
@@ -457,6 +460,12 @@ fun TaskDetailScreen(
     }
     LaunchedEffect(editing) {
         if (!editing) closeSearch()
+    }
+    LaunchedEffect(autoFocusTitle) {
+        if (!autoFocusTitle) return@LaunchedEffect
+        withFrameNanos { }
+        titleFocus.requestFocus()
+        keyboard?.show()
     }
 
     val markdownColors = tohruMarkdownColors()
@@ -688,6 +697,7 @@ fun TaskDetailScreen(
                                     if (showArchive) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.git_task_archive)) },
+                                            enabled = title?.isNotBlank() == true,
                                             leadingIcon = {
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_archive),
@@ -786,6 +796,7 @@ fun TaskDetailScreen(
                 onExpandGroup = ::expandGroup,
                 onSelectTopic = ::selectTopic,
                 titleModifier = Modifier
+                    .focusRequester(titleFocus)
                     .onFocusChanged {
                         if (it.isFocused) closeTopicsOnFocus()
                     }

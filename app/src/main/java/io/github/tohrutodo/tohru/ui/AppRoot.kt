@@ -150,6 +150,7 @@ fun AppRoot(
     var editMode by rememberSaveable { mutableStateOf(false) }
     var editingTaskId by rememberSaveable { mutableStateOf<String?>(null) }
     var previewTaskId by rememberSaveable { mutableStateOf<String?>(null) }
+    var newTaskDraft by remember { mutableStateOf<Task?>(null) }
     var branchDialog by remember { mutableStateOf(false) }
     var newBranch by remember { mutableStateOf("") }
     var branchToDelete by remember { mutableStateOf<String?>(null) }
@@ -294,7 +295,9 @@ fun AppRoot(
         editMode = false
         selectionList = emptyList()
     }
-    BackHandler(enabled = !editMode && screen !is Screen.Main) { screen = Screen.Main }
+    BackHandler(enabled = !editMode && screen !is Screen.Main && screen !is Screen.Detail) {
+        screen = Screen.Main
+    }
 
     fun saveTitle(title: String, body: String) {
         uiScope.launch {
@@ -553,6 +556,11 @@ fun AppRoot(
                     onEditTask = { editingTaskId = it },
                     onOpenDetail = { screen = Screen.Detail(it) },
                     onAdd = ::saveTitle,
+                    onNewDetail = {
+                        val draft = Task(id = TaskFile.newId(), title = "")
+                        newTaskDraft = draft
+                        screen = Screen.Detail(draft.id)
+                    },
                     onOpenArchive = { screen = Screen.Archive },
                     onOpenSettings = { screen = Screen.Settings },
                     onEnterEdit = { editMode = true; selectionList = emptyList() },
@@ -607,9 +615,12 @@ fun AppRoot(
                     snackbar = snackbar,
                 )
                 is Screen.Detail -> AppTextContextMenuHost(textMenuState) {
+                    val loaded = tasks.firstOrNull { it.id == current.id }
+                    val draft = newTaskDraft?.takeIf { it.id == current.id }
                     TaskDetailScreen(
                         taskId = current.id,
-                        task = tasks.firstOrNull { it.id == current.id },
+                        task = loaded ?: draft,
+                        autoFocusTitle = draft != null,
                         tasks = tasks,
                         prefixes = taskPrefixes,
                         topicsByGroup = topicsByGroup,
@@ -631,7 +642,10 @@ fun AppRoot(
                                 }
                             }
                         },
-                        onExit = { screen = Screen.Main },
+                        onExit = {
+                            if (newTaskDraft?.id == current.id) newTaskDraft = null
+                            screen = Screen.Main
+                        },
                     )
                 }
                 is Screen.Archive -> ArchiveScreen(

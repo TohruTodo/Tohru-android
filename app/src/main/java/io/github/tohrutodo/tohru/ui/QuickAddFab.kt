@@ -7,6 +7,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,6 +69,7 @@ fun QuickAddFab(
     canUndo: Boolean,
     canRedo: Boolean,
     onAdd: () -> Unit,
+    onNewDetail: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     gitBusy: Boolean,
@@ -81,10 +84,12 @@ fun QuickAddFab(
     val syncThreshold = with(density) { 64.dp.toPx() }
     val undoThreshold = with(density) { 124.dp.toPx() }
     val redoThreshold = with(density) { 184.dp.toPx() }
+    val detailThreshold = with(density) { 64.dp.toPx() }
     val syncLabel = stringResource(R.string.ui_sync_git)
     val undoLabel = stringResource(R.string.app_undo)
     val redoLabel = stringResource(R.string.app_redo)
     val addLabel = stringResource(R.string.ui_add)
+    val detailLabel = stringResource(R.string.ui_new_task_detail)
     val rotation by animateFloatAsState(
         targetValue = if (open) 45f else 0f,
         animationSpec = tween(Motion.FAST),
@@ -96,6 +101,7 @@ fun QuickAddFab(
             FabActionGesture.Action.SYNC -> onSync()
             FabActionGesture.Action.UNDO -> onUndo()
             FabActionGesture.Action.REDO -> onRedo()
+            FabActionGesture.Action.DETAIL -> onNewDetail()
         }
     }
 
@@ -172,7 +178,29 @@ fun QuickAddFab(
                     },
                 )
             }
-            Box(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AnimatedVisibility(
+                    visible = open,
+                    enter = fadeIn(tween(Motion.FAST)) +
+                        expandHorizontally(tween(Motion.FAST)),
+                    exit = fadeOut(tween(Motion.FAST)) +
+                        shrinkHorizontally(tween(Motion.FAST)),
+                ) {
+                    FabIconAction(
+                        icon = R.drawable.ic_edit,
+                        description = detailLabel,
+                        highlighted = highlighted == FabActionGesture.Action.DETAIL,
+                        onClick = {
+                            run(FabActionGesture.Action.DETAIL)
+                            open = false
+                            highlighted = null
+                        },
+                    )
+                }
+                Box(
                 modifier = Modifier
                     .size(56.dp)
                     .shadow(6.dp, CircleShape, clip = false)
@@ -181,6 +209,7 @@ fun QuickAddFab(
                     .indication(interactionSource, LocalIndication.current)
                     .pointerInput(canUndo, canRedo, gitBusy) {
                         val centerY = size.height / 2f
+                        val centerX = size.width / 2f
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val press = PressInteraction.Press(down.position)
@@ -220,16 +249,21 @@ fun QuickAddFab(
                                     if (current != null) run(current)
                                     break
                                 }
-                                val travel = centerY - change.position.y
-                                val next = FabActionGesture.action(
-                                    travel = travel,
-                                    syncThreshold = syncThreshold,
-                                    undoThreshold = undoThreshold,
-                                    redoThreshold = redoThreshold,
-                                    canSync = !gitBusy,
-                                    canUndo = canUndo,
-                                    canRedo = canRedo,
-                                )
+                                val travelY = centerY - change.position.y
+                                val travelX = centerX - change.position.x
+                                val next = if (travelX >= detailThreshold) {
+                                    FabActionGesture.Action.DETAIL
+                                } else {
+                                    FabActionGesture.action(
+                                        travel = travelY,
+                                        syncThreshold = syncThreshold,
+                                        undoThreshold = undoThreshold,
+                                        redoThreshold = redoThreshold,
+                                        canSync = !gitBusy,
+                                        canUndo = canUndo,
+                                        canRedo = canRedo,
+                                    )
+                                }
                                 if (next != current) {
                                     current = next
                                     highlighted = next
@@ -270,6 +304,10 @@ fun QuickAddFab(
                                     false
                                 }
                             },
+                            CustomAccessibilityAction(detailLabel) {
+                                onNewDetail()
+                                true
+                            },
                         )
                     },
                 contentAlignment = Alignment.Center,
@@ -281,6 +319,43 @@ fun QuickAddFab(
                     modifier = Modifier.graphicsLayer { rotationZ = rotation },
                 )
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FabIconAction(
+    icon: Int,
+    description: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    val container = if (highlighted) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val content = if (highlighted) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Surface(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = description,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
