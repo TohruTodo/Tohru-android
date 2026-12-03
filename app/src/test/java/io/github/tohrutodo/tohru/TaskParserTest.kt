@@ -191,6 +191,14 @@ class TaskParserTest {
         assertEquals(true, draft.editingTopic)
     }
 
+    @Test fun draftSplitsOpenTopicAtColon() {
+        val draft = TaskParser.parseDraft("work(rele: a")
+        assertEquals("work", draft.title.prefix)
+        assertEquals("rele", draft.title.topic)
+        assertEquals("a", draft.title.body)
+        assertEquals(true, draft.editingTopic)
+    }
+
     @Test fun draftAcceptsClosedTopicWithoutColon() {
         val draft = TaskParser.parseDraft("work(ui) fix layout")
         assertEquals("work", draft.title.prefix)

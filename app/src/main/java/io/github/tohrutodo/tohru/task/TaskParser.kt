@@ -62,10 +62,18 @@ object TaskParser {
         }
         draftTopicOpen.matchEntire(trimmed)?.let { match ->
             val prefix = draftGroup(match.groupValues[1]) ?: return@let
-            return ParsedDraft(
-                ParsedTitle(prefix, TaskName.topic(match.groupValues[2]), ""),
-                editingTopic = true,
-            )
+            val segment = match.groupValues[2]
+            val colon = segment.indexOf(':')
+            val title = if (colon >= 0) {
+                ParsedTitle(
+                    prefix,
+                    TaskName.topic(segment.substring(0, colon)),
+                    segment.substring(colon + 1).trimStart(),
+                )
+            } else {
+                ParsedTitle(prefix, TaskName.topic(segment), "")
+            }
+            return ParsedDraft(title, editingTopic = true)
         }
         return ParsedDraft(editable, editingTopic = false)
     }
