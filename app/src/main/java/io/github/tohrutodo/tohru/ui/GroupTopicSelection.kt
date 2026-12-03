@@ -17,24 +17,6 @@ object GroupTopicSelectionLogic {
             GroupTopicSelection(group = target, topic = null, expandedGroup = null)
         }
 
-    // Long-press toggles the topic row for the pressed group. It never changes
-    // the current selection; the row shows the topics of that group.
-    fun longPressGroup(
-        group: String?,
-        topic: String?,
-        expandedGroup: String?,
-        target: String,
-        topics: List<String>,
-    ): GroupTopicSelection = GroupTopicSelection(
-        group = group,
-        topic = topic,
-        expandedGroup = when {
-            topics.isEmpty() -> null
-            expandedGroup == target -> null
-            else -> target
-        },
-    )
-
     fun tapTopic(
         group: String?,
         topic: String?,
@@ -49,6 +31,18 @@ object GroupTopicSelectionLogic {
         } else {
             GroupTopicSelection(scope, topic = target, expandedGroup = expandedGroup)
         }
+    }
+
+    // Long-press toggles the topic row without touching the current
+    // selection; the row shows the topics of the pressed group.
+    fun toggleExpandedGroup(
+        current: String?,
+        target: String,
+        topics: List<String>,
+    ): String? = when {
+        topics.isEmpty() -> null
+        current == target -> null
+        else -> target
     }
 
     // The topic row follows the title draft. A typed topic segment opens its

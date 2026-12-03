@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -193,29 +190,6 @@ fun TohruFilterChip(
 }
 
 @Composable
-fun PrefixChips(
-    prefixes: List<String>,
-    selected: Set<String>,
-    onToggle: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (prefixes.isEmpty()) return
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(prefixes, key = { it }, contentType = { "chip" }) { prefix ->
-            TohruFilterChip(
-                label = prefix,
-                selected = prefix in selected,
-                onClick = { onToggle(prefix) },
-            )
-        }
-    }
-}
-
-@Composable
 fun LabelChip(
     label: String,
     container: Color,
@@ -350,57 +324,11 @@ fun TaskPreviewContent(
     }
 }
 
-// Prefix is bold on the tertiary container; topics use the secondary
-// container so the two levels stay distinguishable.
 @Composable
 fun TaskBadges(task: Task) {
     val parsed = task.parsed
     if (parsed.prefix == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Badge(
-            text = parsed.prefix,
-            container = MaterialTheme.colorScheme.tertiaryContainer,
-            content = MaterialTheme.colorScheme.onTertiaryContainer,
-            bold = true,
-        )
-        parsed.topic?.let { topic ->
-            Badge(
-                text = topic,
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                content = MaterialTheme.colorScheme.onSecondaryContainer,
-                bold = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Badge(
-    text: String,
-    container: androidx.compose.ui.graphics.Color,
-    content: androidx.compose.ui.graphics.Color,
-    bold: Boolean,
-) {
-    androidx.compose.material3.Surface(
-        color = container,
-        contentColor = content,
-        shape = RoundedCornerShape(50),
-    ) {
-        Text(
-            text = text,
-            style = if (bold) {
-                MaterialTheme.typography.labelLarge
-            } else {
-                MaterialTheme.typography.labelMedium
-            },
-            fontWeight = if (bold) {
-                androidx.compose.ui.text.font.FontWeight.ExtraBold
-            } else {
-                null
-            },
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
+    TaskScopeChips(group = parsed.prefix, topic = parsed.topic)
 }
 
 private val badgeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")

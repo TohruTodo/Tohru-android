@@ -40,14 +40,6 @@ class TaskSortingTest {
         assertEquals(TaskStats(total = 3, done = 1, open = 2), TaskStats.of(tasks))
     }
 
-    @Test fun pruneFilterDropsDeletedPrefix() {
-        val tasks = listOf(task("1", "work:one"), task("2", "home:two"))
-        assertEquals(
-            setOf("work"),
-            TaskSorting.prunePrefixFilter(setOf("work", "gone"), tasks),
-        )
-    }
-
     @Test fun statsSkipExcludedPrefix() {
         val tasks = listOf(
             task("1", "p:one"),

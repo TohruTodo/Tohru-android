@@ -58,6 +58,7 @@ import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskEditor
 import io.github.tohrutodo.tohru.task.TaskFile
 import io.github.tohrutodo.tohru.task.TaskTree
+import io.github.tohrutodo.tohru.task.TaskSorting
 
 // Full-screen task overlay. The window is transparent and blurred behind a
 // near-opaque surface from the same theme as the main app.
@@ -139,6 +140,12 @@ private fun OverlayTaskContent(
     val active = remember(tasks, notePrefixes) {
         tasks.filterNot { it.archived || it.parsed.prefix in notePrefixes }
     }
+    val prefixes = remember(active, order) {
+        TaskSorting.prefixes(active, order)
+    }
+    val topicsByGroup = remember(prefixes, active, order) {
+        prefixes.associateWith { TaskTree.orderedTopics(active, it, order) }
+    }
     val rows = remember(active, order, collapsed) {
         TaskTree.rows(active, order, collapsed = collapsed)
     }
@@ -198,6 +205,8 @@ private fun OverlayTaskContent(
                     taskId = detail.id,
                     task = detail,
                     tasks = tasks,
+                    prefixes = prefixes,
+                    topicsByGroup = topicsByGroup,
                     taskLinks = taskLinks,
                     onSave = { draft -> scope.launch { app.store.save(draft) } },
                     onArchive = { id, draft ->

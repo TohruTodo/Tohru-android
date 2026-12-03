@@ -29,31 +29,24 @@ class GroupTopicSelectionTest {
         )
     }
 
-    @Test fun longPressKeepsCurrentSelectionAndOpensTopics() {
+    @Test fun filterLongPressOpensGroupWithTopics() {
         assertEquals(
-            GroupTopicSelection("work", "ui", "work"),
-            GroupTopicSelectionLogic.longPressGroup("work", "ui", null, "work", listOf("ui")),
+            "work",
+            GroupTopicSelectionLogic.toggleExpandedGroup(null, "work", listOf("release")),
         )
     }
 
-    @Test fun longPressOtherGroupDoesNotChangeSelection() {
+    @Test fun filterLongPressSameGroupClosesRow() {
         assertEquals(
-            GroupTopicSelection("work", "ui", "home"),
-            GroupTopicSelectionLogic.longPressGroup("work", "ui", null, "home", listOf("chore")),
+            null,
+            GroupTopicSelectionLogic.toggleExpandedGroup("work", "work", listOf("release")),
         )
     }
 
-    @Test fun longPressGroupWithoutTopicsDoesNotOpenRow() {
+    @Test fun filterLongPressGroupWithoutTopicsClosesRow() {
         assertEquals(
-            GroupTopicSelection("work", "ui", null),
-            GroupTopicSelectionLogic.longPressGroup("work", "ui", "home", "home", emptyList()),
-        )
-    }
-
-    @Test fun longPressOpenGroupAgainHidesTopics() {
-        assertEquals(
-            GroupTopicSelection("work", "ui", null),
-            GroupTopicSelectionLogic.longPressGroup("work", "ui", "work", "work", listOf("ui")),
+            null,
+            GroupTopicSelectionLogic.toggleExpandedGroup("home", "work", emptyList()),
         )
     }
 

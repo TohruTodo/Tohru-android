@@ -71,6 +71,7 @@ import io.github.tohrutodo.tohru.sync.SyncSettings
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskArchive
 import io.github.tohrutodo.tohru.task.TaskFile
+import io.github.tohrutodo.tohru.task.TaskFilter
 import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.task.TaskSettings
 import io.github.tohrutodo.tohru.task.SelectionScope
@@ -143,6 +144,8 @@ fun AppRoot(
     var page by rememberSaveable { mutableIntStateOf(PAGE_TASKS) }
     var query by rememberSaveable { mutableStateOf("") }
     var prefixFilterList by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var topicFilterEntries by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var filterExpandedGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var tasksLoaded by remember { mutableStateOf(false) }
     var editMode by rememberSaveable { mutableStateOf(false) }
     var editingTaskId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -192,6 +195,16 @@ fun AppRoot(
     }
     val topicsByGroup = remember(taskPrefixes, active, order) {
         taskPrefixes.associateWith { TaskTree.orderedTopics(active, it, order) }
+    }
+    val topicFilter = remember(topicFilterEntries) {
+        TaskFilter.decodeTopics(topicFilterEntries)
+    }
+    fun applyFilter(next: TaskFilter) {
+        prefixFilterList = next.groups.toList()
+        topicFilterEntries = next.encodeTopics()
+        if (filterExpandedGroup != null && filterExpandedGroup !in next.groups) {
+            filterExpandedGroup = null
+        }
     }
     val openTaskLink: (String) -> Unit = { ref ->
         val target = taskLinks.idFor(ref)?.let { id -> tasks.firstOrNull { it.id == id } }
@@ -250,15 +263,18 @@ fun AppRoot(
         pruneExports(File(context.cacheDir, "exports"), SyncSettings.readMaintenance(prefs).exportKeep)
         if (!app.sync.isBusy()) uiScope.launch { git.maintain() }
     }
-    LaunchedEffect(tasks, tasksLoaded, notePrefixes, order) {
+    LaunchedEffect(tasksLoaded, taskPrefixes, topicsByGroup, notePrefixes) {
         if (!tasksLoaded) return@LaunchedEffect
-        val pruned = TaskSorting.prunePrefixFilter(
-            selected = prefixFilterList.toSet(),
-            tasks = tasks,
-            order = order,
-            excludedPrefixes = notePrefixes,
-        ).toList()
-        if (pruned != prefixFilterList) prefixFilterList = pruned
+        val pruned = TaskFilter(
+            groups = prefixFilterList.toSet(),
+            topics = TaskFilter.decodeTopics(topicFilterEntries),
+        ).prune(taskPrefixes.toSet(), topicsByGroup)
+        if (pruned.groups.toList() != prefixFilterList) prefixFilterList = pruned.groups.toList()
+        val encoded = pruned.encodeTopics()
+        if (encoded != topicFilterEntries) topicFilterEntries = encoded
+        if (filterExpandedGroup != null && filterExpandedGroup !in pruned.groups) {
+            filterExpandedGroup = null
+        }
     }
     LaunchedEffect(tasks) {
         delay(350)
@@ -503,12 +519,28 @@ fun AppRoot(
                     query = query,
                     onQueryChange = { query = it },
                     prefixFilter = prefixFilterList.toSet(),
+                    topicFilter = topicFilter,
+                    filterExpandedGroup = filterExpandedGroup,
                     notePrefixes = notePrefixes,
                     onTogglePrefix = { prefix ->
-                        prefixFilterList = if (prefix in prefixFilterList) {
-                            prefixFilterList - prefix
-                        } else {
-                            prefixFilterList + prefix
+                        applyFilter(
+                            TaskFilter(prefixFilterList.toSet(), topicFilter).toggleGroup(prefix),
+                        )
+                    },
+                    onLongPressPrefix = { prefix ->
+                        filterExpandedGroup = GroupTopicSelectionLogic.toggleExpandedGroup(
+                            current = filterExpandedGroup,
+                            target = prefix,
+                            topics = topicsByGroup[prefix].orEmpty(),
+                        )
+                    },
+                    onToggleTopic = { topic ->
+                        val group = filterExpandedGroup
+                        if (group != null) {
+                            applyFilter(
+                                TaskFilter(prefixFilterList.toSet(), topicFilter)
+                                    .toggleTopic(group, topic),
+                            )
                         }
                     },
                     collapsed = collapsed,
@@ -579,6 +611,8 @@ fun AppRoot(
                         taskId = current.id,
                         task = tasks.firstOrNull { it.id == current.id },
                         tasks = tasks,
+                        prefixes = taskPrefixes,
+                        topicsByGroup = topicsByGroup,
                         taskLinks = taskLinks,
                         onSave = { draft -> uiScope.launch { store.save(draft) } },
                         onOpenTaskLink = openTaskLink,

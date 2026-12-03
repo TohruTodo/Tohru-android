@@ -67,6 +67,7 @@ import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.ReadmeDoc
 import io.github.tohrutodo.tohru.task.TaskCopy
+import io.github.tohrutodo.tohru.task.TaskFilter
 import io.github.tohrutodo.tohru.task.TaskOrder
 import io.github.tohrutodo.tohru.task.TaskSelection
 import io.github.tohrutodo.tohru.task.TaskSorting
@@ -108,8 +109,12 @@ fun MainScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     prefixFilter: Set<String>,
+    topicFilter: Map<String, Set<String>>,
+    filterExpandedGroup: String?,
     notePrefixes: Set<String>,
     onTogglePrefix: (String) -> Unit,
+    onLongPressPrefix: (String) -> Unit,
+    onToggleTopic: (String) -> Unit,
     collapsed: Set<String>,
     onToggleCollapse: (String) -> Unit,
     editMode: Boolean,
@@ -160,17 +165,17 @@ fun MainScreen(
     var tasksFilterVisible by remember { mutableStateOf(false) }
     var manageFilterVisible by remember { mutableStateOf(false) }
 
-    val pinned = query.isNotBlank() || prefixFilter.isNotEmpty()
+    val pinned = query.isNotBlank() || prefixFilter.isNotEmpty() || topicFilter.isNotEmpty()
     val pinnedNow = rememberUpdatedState(pinned)
     LaunchedEffect(pinned) {
         if (pinned) {
             tasksSearchOpen = true
         }
     }
-    // A selected prefix has to stay visible, or the list looks filtered for no
+    // A selected scope has to stay visible, or the list looks filtered for no
     // reason. The chips can still be closed again afterwards.
-    LaunchedEffect(prefixFilter) {
-        if (prefixFilter.isNotEmpty()) {
+    LaunchedEffect(prefixFilter, topicFilter) {
+        if (prefixFilter.isNotEmpty() || topicFilter.isNotEmpty()) {
             tasksFilterVisible = true
             manageFilterVisible = true
         }
@@ -252,15 +257,18 @@ fun MainScreen(
     val stats = remember(taskActive, notePrefixes) {
         TaskStats.of(taskActive, notePrefixes)
     }
-    val filteredTasks = remember(taskActive, query, prefixFilter) {
+    val taskFilter = remember(prefixFilter, topicFilter) {
+        TaskFilter(prefixFilter, topicFilter)
+    }
+    val filteredTasks = remember(taskActive, query, taskFilter) {
         taskActive.filter { task ->
-            (prefixFilter.isEmpty() || task.parsed.prefix in prefixFilter) &&
+            taskFilter.matches(task) &&
                 TaskTree.matches(task, query)
         }
     }
-    val filteredManage = remember(active, query, prefixFilter) {
+    val filteredManage = remember(active, query, taskFilter) {
         active.filter { task ->
-            (prefixFilter.isEmpty() || task.parsed.prefix in prefixFilter) &&
+            taskFilter.matches(task) &&
                 TaskTree.matches(task, query)
         }
     }
@@ -309,8 +317,13 @@ fun MainScreen(
             query = query,
             onQueryChange = onQueryChange,
             prefixes = prefixes,
+            topicsByGroup = topicsByGroup,
             selectedPrefixes = prefixFilter,
+            selectedTopics = topicFilter,
+            expandedGroup = filterExpandedGroup,
             onTogglePrefix = onTogglePrefix,
+            onLongPressPrefix = onLongPressPrefix,
+            onToggleTopic = onToggleTopic,
             onToggleFilter = { tasksFilterVisible = !tasksFilterVisible },
             collapse = collapse,
         )
@@ -322,8 +335,13 @@ fun MainScreen(
             query = query,
             onQueryChange = onQueryChange,
             prefixes = prefixes,
+            topicsByGroup = topicsByGroup,
             selectedPrefixes = prefixFilter,
+            selectedTopics = topicFilter,
+            expandedGroup = filterExpandedGroup,
             onTogglePrefix = onTogglePrefix,
+            onLongPressPrefix = onLongPressPrefix,
+            onToggleTopic = onToggleTopic,
             onToggleFilter = { manageFilterVisible = !manageFilterVisible },
             stats = stats,
             animate = false,
@@ -576,8 +594,13 @@ private fun SearchHeader(
     query: String,
     onQueryChange: (String) -> Unit,
     prefixes: List<String>,
+    topicsByGroup: Map<String, List<String>>,
     selectedPrefixes: Set<String>,
+    selectedTopics: Map<String, Set<String>>,
+    expandedGroup: String?,
     onTogglePrefix: (String) -> Unit,
+    onLongPressPrefix: (String) -> Unit,
+    onToggleTopic: (String) -> Unit,
     onToggleFilter: () -> Unit,
     stats: TaskStats? = null,
     animate: Boolean = true,
@@ -644,10 +667,15 @@ private fun SearchHeader(
                 enter = fadeIn(Motion.fadeIn()) + expandVertically(Motion.enter()),
                 exit = fadeOut(Motion.fadeOut()) + shrinkVertically(Motion.exit()),
             ) {
-                PrefixChips(
+                GroupTopicFilterChips(
                     prefixes = prefixes,
-                    selected = selectedPrefixes,
-                    onToggle = onTogglePrefix,
+                    topicsByGroup = topicsByGroup,
+                    selectedGroups = selectedPrefixes,
+                    selectedTopics = selectedTopics,
+                    expandedGroup = expandedGroup,
+                    onGroupClick = onTogglePrefix,
+                    onGroupLongClick = onLongPressPrefix,
+                    onTopicClick = onToggleTopic,
                 )
             }
         }

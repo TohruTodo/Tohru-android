@@ -60,12 +60,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -141,6 +144,8 @@ fun TaskDetailScreen(
     taskId: String,
     task: Task?,
     tasks: List<Task>,
+    prefixes: List<String> = emptyList(),
+    topicsByGroup: Map<String, List<String>> = emptyMap(),
     taskLinks: TaskLinkIndex,
     onSave: (Task) -> Unit,
     onArchive: (id: String, draft: Task?) -> Unit,
@@ -201,6 +206,11 @@ fun TaskDetailScreen(
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
+    var expandedGroup by rememberSaveable(taskId) {
+        mutableStateOf(task?.parsed?.prefix?.takeIf { task.parsed.topic != null })
+    }
+
     val taskExists: (String) -> Boolean = remember(taskLinks) {
         { target -> taskLinks.idFor(target) != null }
     }
@@ -286,6 +296,7 @@ fun TaskDetailScreen(
         if (title == null) {
             title = next.title
             bodyValue = TextFieldValue(next.body, TextRange(next.body.length))
+            expandedGroup = next.parsed.prefix.takeIf { next.parsed.topic != null }
             syncedTask = next
             return@LaunchedEffect
         }
@@ -327,7 +338,50 @@ fun TaskDetailScreen(
     // outline and the sections stay in step with the draft. The renderer and
     // the task link index read the same AST.
     val draftBody = body.orEmpty()
-    val parsed = remember(title) { TaskParser.parse(title.orEmpty()) }
+    val parsed = remember(title) { TaskParser.parseDraft(title.orEmpty()).title }
+    val currentParsed by rememberUpdatedState(parsed)
+
+    fun applyScope(selection: GroupTopicSelection, haptic: Boolean = false) {
+        val next = TaskParser.formatDraft(selection.group, selection.topic, currentParsed.body)
+        if (next != title) {
+            recordDraft()
+            title = next
+        }
+        expandedGroup = selection.expandedGroup
+        if (haptic) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun selectGroup(group: String) {
+        applyScope(GroupTopicSelectionLogic.tapGroup(currentParsed.prefix, currentParsed.topic, group))
+    }
+
+    fun expandGroup(group: String) {
+        val topics = topicsByGroup[group].orEmpty()
+        expandedGroup = GroupTopicSelectionLogic.toggleExpandedGroup(
+            current = expandedGroup,
+            target = group,
+            topics = topics,
+        )
+        if (topics.isNotEmpty()) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    fun selectTopic(topic: String) {
+        applyScope(
+            GroupTopicSelectionLogic.tapTopic(
+                currentParsed.prefix,
+                currentParsed.topic,
+                expandedGroup,
+                topic,
+            ),
+        )
+    }
+
+    fun closeTopicsOnTitleFocus() {
+        if (currentParsed.topic == null || expandedGroup != currentParsed.prefix) expandedGroup = null
+    }
+
     val markdownState = rememberMarkdownState(draftBody, retainState = true)
     val markdown by markdownState.state.collectAsState()
     val markdownContent = (markdown as? State.Success)?.content.orEmpty()
@@ -349,7 +403,8 @@ fun TaskDetailScreen(
     }
     val hasHeadings = sections.any { it.heading != null }
     val hasChips = parsed.prefix != null || parsed.topic != null
-    val chipsOffset = if (hasChips || documentChips.isNotEmpty()) 1 else 0
+    val scopeChips = titleEditable && showTitle
+    val chipsOffset = if (scopeChips || hasChips || documentChips.isNotEmpty()) 1 else 0
     val bodyBase = chipsOffset + (if (showTitle) 1 else 0) + (if (showMeta) 1 else 0)
 
     fun closeSearch() {
@@ -698,6 +753,15 @@ fun TaskDetailScreen(
                 markdownColors = markdownColors,
                 markdownTypography = markdownTypography,
                 markdownComponents = markdownComponents,
+                prefixes = prefixes,
+                topicsByGroup = topicsByGroup,
+                expandedGroup = expandedGroup,
+                onSelectGroup = ::selectGroup,
+                onExpandGroup = ::expandGroup,
+                onSelectTopic = ::selectTopic,
+                titleModifier = Modifier.onFocusChanged {
+                    if (it.isFocused) closeTopicsOnTitleFocus()
+                },
                 hasChips = hasChips,
                 documentChips = documentChips,
                 documentRoot = documentRoot,
@@ -710,6 +774,11 @@ fun TaskDetailScreen(
                 onTitleChange = { next ->
                     if (next != title) {
                         recordDraft()
+                        expandedGroup = GroupTopicSelectionLogic.nextExpandedGroup(
+                            previous = TaskParser.parseDraft(title.orEmpty()),
+                            next = TaskParser.parseDraft(next),
+                            current = expandedGroup,
+                        )
                         title = next
                     }
                 },
@@ -1037,6 +1106,13 @@ private fun DetailPage(
     markdownColors: MarkdownColors,
     markdownTypography: MarkdownTypography,
     markdownComponents: MarkdownComponents,
+    prefixes: List<String>,
+    topicsByGroup: Map<String, List<String>>,
+    expandedGroup: String?,
+    onSelectGroup: (String) -> Unit,
+    onExpandGroup: (String) -> Unit,
+    onSelectTopic: (String) -> Unit,
+    titleModifier: Modifier,
     hasChips: Boolean,
     documentChips: List<String>,
     documentRoot: Boolean,
@@ -1089,7 +1165,22 @@ private fun DetailPage(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (hasChips) {
+        if (editable && titleEditable && showTitle) {
+            item(key = DETAIL_CHIPS_KEY) {
+                SquashedContent(listState) {
+                    GroupTopicChips(
+                        prefixes = prefixes,
+                        topicsByGroup = topicsByGroup,
+                        selectedGroup = parsed.prefix,
+                        selectedTopic = parsed.topic,
+                        expandedGroup = expandedGroup,
+                        onGroupClick = onSelectGroup,
+                        onGroupLongClick = onExpandGroup,
+                        onTopicClick = onSelectTopic,
+                    )
+                }
+            }
+        } else if (hasChips) {
             item(key = DETAIL_CHIPS_KEY) {
                 SquashedChips(state = listState, parsed = parsed)
             }
@@ -1111,6 +1202,7 @@ private fun DetailPage(
                     value = title,
                     onValueChange = onTitleChange,
                     style = MaterialTheme.typography.headlineMedium,
+                    modifier = titleModifier,
                     onUndo = onUndo,
                     onRedo = onRedo,
                 )
@@ -1209,6 +1301,7 @@ private fun PlainField(
     value: String,
     onValueChange: (String) -> Unit,
     style: TextStyle,
+    modifier: Modifier = Modifier,
     minHeight: Dp = 0.dp,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onUndo: () -> Unit = {},
@@ -1217,7 +1310,7 @@ private fun PlainField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .historyKeys(onUndo, onRedo),
@@ -1306,6 +1399,17 @@ private fun DetailMeta(task: Task, body: String) {
 // leave the text half-squashed.
 @Composable
 private fun SquashedChips(state: LazyListState, parsed: ParsedTitle) {
+    SquashedContent(state) {
+        TaskScopeChips(
+            group = parsed.prefix,
+            topic = parsed.topic,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SquashedContent(state: LazyListState, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1322,27 +1426,8 @@ private fun SquashedChips(state: LazyListState, parsed: ParsedTitle) {
                 alpha = fraction
             },
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            parsed.prefix?.let { prefix ->
-                DetailChip(label = prefix)
-            }
-            parsed.topic?.let { topic ->
-                DetailChip(label = topic)
-            }
-        }
+        content()
     }
-}
-
-@Composable
-private fun DetailChip(label: String) {
-    LabelChip(
-        label = label,
-        container = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    )
 }
 
 // A document label, not a task group/topic filter. It keeps a filled chip like

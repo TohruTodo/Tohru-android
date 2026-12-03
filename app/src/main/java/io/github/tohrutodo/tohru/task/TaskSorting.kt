@@ -22,16 +22,6 @@ object TaskSorting {
 
     // Chips follow the board order. Prefixes whose every task is done move
     // to the end, but keep their relative order.
-    fun prunePrefixFilter(
-        selected: Set<String>,
-        tasks: List<Task>,
-        order: TaskOrder = TaskOrder(),
-        excludedPrefixes: Set<String> = emptySet(),
-    ): Set<String> {
-        val valid = prefixes(tasks, order, excludedPrefixes).toSet()
-        return selected.filterTo(mutableSetOf()) { it in valid }
-    }
-
     fun prefixes(
         tasks: List<Task>,
         order: TaskOrder = TaskOrder(),

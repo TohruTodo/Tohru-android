@@ -72,14 +72,10 @@ fun QuickAddSheet(
 
     fun expandGroup(group: String) {
         val topics = topicsByGroup[group].orEmpty()
-        applySelection(
-            GroupTopicSelectionLogic.longPressGroup(
-                selectedGroup,
-                selectedTopic,
-                expandedGroup,
-                group,
-                topics,
-            ),
+        expandedGroup = GroupTopicSelectionLogic.toggleExpandedGroup(
+            current = expandedGroup,
+            target = group,
+            topics = topics,
         )
         if (topics.isNotEmpty()) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)

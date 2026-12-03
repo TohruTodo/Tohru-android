@@ -6,26 +6,18 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tohrutodo.tohru.R
 
@@ -60,20 +52,10 @@ fun GroupTopicChips(
         ) {
             ChipRow {
                 items(topicChips, key = { "topic:$it" }) { topic ->
-                    val selected = expandedGroup == selectedGroup && selectedTopic == topic
-                    ClickableChip(
+                    TaskScopeChip(
                         label = topic,
-                        selected = selected,
-                        container = if (selected) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        contentColor = if (selected) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        level = TaskScopeLevel.Topic,
+                        selected = expandedGroup == selectedGroup && selectedTopic == topic,
                         onClick = { onTopicClick(topic) },
                     )
                 }
@@ -82,22 +64,68 @@ fun GroupTopicChips(
         if (groups.isNotEmpty()) {
             ChipRow {
                 items(groups, key = { "group:$it" }) { group ->
-                    val selected = selectedGroup == group
-                    ClickableChip(
+                    TaskScopeChip(
                         label = group,
-                        selected = selected,
-                        container = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        contentColor = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        level = TaskScopeLevel.Group,
+                        selected = selectedGroup == group,
                         onClick = { onGroupClick(group) },
                         onLongClick = { onGroupLongClick(group) },
+                        onLongClickLabel = chooseTopic,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Filter variant of the same chip system. Groups stay multi-select, and a
+// long-press opens one group's topics; topics narrow only their own group.
+@Composable
+fun GroupTopicFilterChips(
+    prefixes: List<String>,
+    topicsByGroup: Map<String, List<String>>,
+    selectedGroups: Set<String>,
+    selectedTopics: Map<String, Set<String>>,
+    expandedGroup: String?,
+    onGroupClick: (String) -> Unit,
+    onGroupLongClick: (String) -> Unit,
+    onTopicClick: (String) -> Unit,
+) {
+    val topics = expandedGroup?.let { topicsByGroup[it] }.orEmpty()
+    val selectedTopicChips = expandedGroup?.let { selectedTopics[it] }.orEmpty()
+    val chooseTopic = stringResource(R.string.ui_choose_topic)
+    val haptics = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AnimatedVisibility(
+            visible = expandedGroup != null && topics.isNotEmpty(),
+            enter = fadeIn(tween(Motion.FAST)) + expandVertically(tween(Motion.FAST)),
+            exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(tween(Motion.FAST)),
+        ) {
+            ChipRow {
+                items(topics, key = { "filter-topic:$it" }) { topic ->
+                    TaskScopeChip(
+                        label = topic,
+                        level = TaskScopeLevel.Topic,
+                        selected = topic in selectedTopicChips,
+                        onClick = { onTopicClick(topic) },
+                    )
+                }
+            }
+        }
+        if (prefixes.isNotEmpty()) {
+            ChipRow {
+                items(prefixes, key = { "filter-group:$it" }) { group ->
+                    TaskScopeChip(
+                        label = group,
+                        level = TaskScopeLevel.Group,
+                        selected = group in selectedGroups,
+                        onClick = { onGroupClick(group) },
+                        onLongClick = {
+                            if (topicsByGroup[group].orEmpty().isNotEmpty()) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            onGroupLongClick(group)
+                        },
                         onLongClickLabel = chooseTopic,
                     )
                 }
@@ -114,33 +142,4 @@ private fun ChipRow(content: androidx.compose.foundation.lazy.LazyListScope.() -
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
-}
-
-@Composable
-private fun ClickableChip(
-    label: String,
-    selected: Boolean,
-    container: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
-) {
-    val shape = MaterialTheme.shapes.small
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 48.dp)
-            .clip(shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = onLongClickLabel,
-                role = Role.Button,
-            )
-            .semantics { this.selected = selected },
-        contentAlignment = Alignment.Center,
-    ) {
-        LabelChip(label = label, container = container, contentColor = contentColor)
-    }
 }

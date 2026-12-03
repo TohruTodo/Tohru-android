@@ -91,16 +91,14 @@ fun TaskEditSheet(
 
     fun expandGroup(group: String) {
         val topics = topicsByGroup[group].orEmpty()
-        applySelection(
-            GroupTopicSelectionLogic.longPressGroup(
-                selectedGroup,
-                selectedTopic,
-                expandedGroup,
-                group,
-                topics,
-            ),
-            haptic = topics.isNotEmpty(),
+        expandedGroup = GroupTopicSelectionLogic.toggleExpandedGroup(
+            current = expandedGroup,
+            target = group,
+            topics = topics,
         )
+        if (topics.isNotEmpty()) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     fun selectTopic(topic: String) {
