@@ -16,16 +16,26 @@
     <string name="app_conflict_resolved">Đã xử lý xung đột; bấm Push khi sẵn sàng.</string>
     <string name="app_conflict_discarded">Đã huỷ xung đột.</string>
     <string name="app_share_title">Chia sẻ Tohru</string>
-    <string name="app_export_done">Đã tạo ZIP %1$d mục.</string>
+    <plurals name="app_export_done">
+        <item quantity="other">Đã tạo ZIP %1$d mục.</item>
+    </plurals>
     <string name="app_export_failed">Không xuất được ZIP.</string>
-    <string name="app_import_done">Đã nhập %1$d mục.</string>
+    <plurals name="app_import_done">
+        <item quantity="other">Đã nhập %1$d mục.</item>
+    </plurals>
     <string name="app_import_failed">Không nhập được ZIP.</string>
     <string name="app_archived">Đã lưu trữ</string>
-    <string name="app_archived_count">Đã lưu trữ %1$d mục</string>
+    <plurals name="app_archived_count">
+        <item quantity="other">Đã lưu trữ %1$d mục</item>
+    </plurals>
     <string name="app_undo">Hoàn tác</string>
     <string name="app_redo">Làm lại</string>
-    <string name="app_restored_count">Đã khôi phục %1$d mục</string>
-    <string name="app_deleted_count">Đã xóa %1$d mục</string>
+    <plurals name="app_restored_count">
+        <item quantity="other">Đã khôi phục %1$d mục</item>
+    </plurals>
+    <plurals name="app_deleted_count">
+        <item quantity="other">Đã xóa %1$d mục</item>
+    </plurals>
     <string name="app_order_reset">Đã bỏ thứ tự thủ công</string>
     <string name="app_import_title">Nhập ZIP</string>
     <string name="app_import_message">Chọn cách xử lý các mục trùng id.</string>
@@ -51,13 +61,17 @@
     <string name="app_archive">Lưu trữ</string>
     <string name="app_delete_selected">Xoá vĩnh viễn</string>
     <string name="app_delete_selected_title">Xoá vĩnh viễn?</string>
-    <string name="app_delete_selected_message">%1$d mục sẽ bị xoá và không thể hoàn tác.</string>
+    <plurals name="app_delete_selected_message">
+        <item quantity="other">%1$d mục sẽ bị xoá và không thể hoàn tác.</item>
+    </plurals>
     <string name="app_delete_selected_confirm">Xoá</string>
     <string name="app_tasks">Nhiệm vụ</string>
     <string name="app_manage">Quản lý</string>
     <string name="app_archive_desc">Kho lưu trữ</string>
     <string name="app_settings_desc">Cài đặt</string>
-    <string name="app_copied">Đã sao chép %1$d mục</string>
+    <plurals name="app_copied">
+        <item quantity="other">Đã sao chép %1$d mục</item>
+    </plurals>
     <string name="app_empty_no_match">Không khớp mục nào</string>
     <string name="app_empty_no_tasks">Chưa có nhiệm vụ</string>
     <string name="app_filter_hide">Ẩn bộ lọc</string>

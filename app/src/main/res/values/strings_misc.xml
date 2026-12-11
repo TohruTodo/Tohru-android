@@ -6,9 +6,15 @@
     <string name="archive_empty_title">Archive is empty</string>
     <string name="archive_empty_hint">Archived items will appear here</string>
     <string name="archive_delete_title">Delete permanently?</string>
-    <string name="archive_delete_message">%1$d items will be deleted from the archive and cannot be restored.</string>
+    <plurals name="archive_delete_message">
+        <item quantity="one">%1$d item will be deleted from the archive and cannot be restored.</item>
+        <item quantity="other">%1$d items will be deleted from the archive and cannot be restored.</item>
+    </plurals>
     <string name="archive_delete_confirm">Delete</string>
-    <string name="archive_selected_title">%1$d selected</string>
+    <plurals name="archive_selected_title">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="archive_mark_undone">Mark as open</string>
     <string name="archive_mark_done">Mark as done</string>
     <string name="archive_copy_selected">Copy selected items</string>

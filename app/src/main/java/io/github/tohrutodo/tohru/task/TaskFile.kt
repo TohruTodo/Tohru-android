@@ -108,7 +108,7 @@ object TaskFile {
         val header = lines.subList(1, end).associate { line ->
             val cut = line.indexOf(':')
             if (cut < 0) return null
-            line.substring(0, cut).trim() to line.substring(cut + 1).trim()
+            TaskName.trim(line.substring(0, cut)) to TaskName.trim(line.substring(cut + 1))
         }
         val id = header["id"]?.takeIf { it.isNotEmpty() } ?: return null
         val title = header["title"] ?: return null
@@ -123,5 +123,6 @@ object TaskFile {
         )
     }
 
-    private fun singleLine(value: String): String = value.replace('\n', ' ').trim()
+    private fun singleLine(value: String): String =
+        TaskName.trim(value.replace('\n', ' ').replace('\r', ' '))
 }

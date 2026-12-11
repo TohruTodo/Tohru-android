@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.state.ToggleableState
@@ -266,7 +267,7 @@ fun ArchiveScreen(
     pendingDelete?.let { ids ->
         ConfirmDialog(
             title = stringResource(R.string.archive_delete_title),
-            text = stringResource(R.string.archive_delete_message, ids.size),
+            text = pluralStringResource(R.plurals.archive_delete_message, ids.size, ids.size),
             confirmLabel = stringResource(R.string.archive_delete_confirm),
             onConfirm = {
                 onDelete(ids)
@@ -295,7 +296,7 @@ internal fun SelectionTopBar(
     var menuOpen by remember { mutableStateOf(false) }
 
     TohruTopBar(
-        title = stringResource(R.string.archive_selected_title, count),
+        title = pluralStringResource(R.plurals.archive_selected_title, count, count),
         onBack = onClose,
         navIcon = R.drawable.ic_close,
         actions = {

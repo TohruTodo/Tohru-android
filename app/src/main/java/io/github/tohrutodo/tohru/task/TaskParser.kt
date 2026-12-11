@@ -24,7 +24,6 @@ object TaskParser {
     private val editablePattern = Regex("""^($PREFIX)(?:\(($TOPIC)\))?:\s*(.*)$""")
     private val draftTopicOpen = Regex("""^($PREFIX)\(([^)]*)$""")
     private val draftTopicClosed = Regex("""^($PREFIX)\(([^)]*)\)\s*(.*)$""")
-    private val timePattern = Regex("""^\d{1,2}:\d{2}(?:\s|$)""")
     private val schemePrefixes = setOf(
         "http", "https", "ftp", "file", "mailto", "tel", "data", "javascript",
     )
@@ -35,9 +34,7 @@ object TaskParser {
     // The inbox alias is always reserved: a real prefix with the same key
     // would collide with the untagged bucket.
     fun configureInbox(aliases: Set<String>) {
-        inboxAliases = aliases.mapNotNull { alias ->
-            alias.trim().lowercase().takeIf { it.isNotEmpty() }
-        }.toSet() + INBOX
+        inboxAliases = aliases.mapNotNull(TaskName::prefix).toSet() + INBOX
     }
 
     fun parse(raw: String): ParsedTitle = parse(raw, allowEmptyBody = false)
@@ -51,10 +48,12 @@ object TaskParser {
     fun parseDraft(raw: String): ParsedDraft {
         val editable = parseEditable(raw)
         if (editable.topic != null) return ParsedDraft(editable, editingTopic = true)
-        val trimmed = raw.trim()
+        val trimmed = TaskName.trim(raw)
         draftTopicClosed.matchEntire(trimmed)?.let { match ->
             val prefix = draftGroup(match.groupValues[1]) ?: return@let
-            val body = match.groupValues[3].trimStart().removePrefix(":").trimStart()
+            val body = TaskName.trimStart(
+                TaskName.trimStart(match.groupValues[3]).removePrefix(":"),
+            )
             return ParsedDraft(
                 ParsedTitle(prefix, TaskName.topic(match.groupValues[2]), body),
                 editingTopic = true,
@@ -68,7 +67,7 @@ object TaskParser {
                 ParsedTitle(
                     prefix,
                     TaskName.topic(segment.substring(0, colon)),
-                    segment.substring(colon + 1).trimStart(),
+                    TaskName.trimStart(segment.substring(colon + 1)),
                 )
             } else {
                 ParsedTitle(prefix, TaskName.topic(segment), "")
@@ -79,15 +78,15 @@ object TaskParser {
     }
 
     private fun parse(raw: String, allowEmptyBody: Boolean): ParsedTitle {
-        val trimmed = raw.trim()
-        if (timePattern.containsMatchIn(trimmed)) return ParsedTitle(null, null, trimmed)
+        val trimmed = TaskName.trim(raw)
+        if (isTimeTitle(trimmed)) return ParsedTitle(null, null, trimmed)
         val match = (if (allowEmptyBody) editablePattern else pattern)
             .matchEntire(trimmed)
             ?: return ParsedTitle(null, null, trimmed)
         val prefix = TaskName.group(match.groupValues[1])
             ?: return ParsedTitle(null, null, trimmed)
         val topic = TaskName.topic(match.groupValues[2])
-        val body = match.groupValues[3].trim()
+        val body = TaskName.trim(match.groupValues[3])
         if (body.isEmpty() && !allowEmptyBody) return ParsedTitle(null, null, trimmed)
         // Reject URL/path-like shapes that happen to look like tags.
         if (prefix in schemePrefixes || body.startsWith("//") || body.startsWith("\\")) {
@@ -109,7 +108,7 @@ object TaskParser {
     // Builds the canonical title for a parsed body. A blank or reserved group
     // drops the prefix, and a topic without a group is ignored.
     fun format(prefix: String?, topic: String?, body: String): String {
-        val text = body.trim()
+        val text = TaskName.trim(body)
         if (text.isEmpty()) return ""
         val head = formatPrefix(prefix, topic) ?: return text
         return "$head $text"
@@ -118,7 +117,7 @@ object TaskParser {
     // Chip actions in draft editors keep the prefix while the body is still
     // empty, so tapping a topic does not erase the typed group.
     fun formatDraft(prefix: String?, topic: String?, body: String): String {
-        val text = body.trim()
+        val text = TaskName.trim(body)
         val head = formatPrefix(prefix, topic) ?: return text
         return if (text.isEmpty()) "$head " else "$head $text"
     }
@@ -134,5 +133,24 @@ object TaskParser {
         val encoded = TaskName.encodeGroup(prefix) ?: return null
         if (encoded.replace('_', ' ') in inboxAliases) return null
         return encoded
+    }
+
+    // Two digits, a colon, two digits, then White_Space or the end.
+    private fun isTimeTitle(value: String): Boolean {
+        var index = 0
+        var digits = 0
+        while (index < value.length && digits < 2 && value[index] in '0'..'9') {
+            index++
+            digits++
+        }
+        if (digits == 0) return false
+        if (index >= value.length || value[index] != ':') return false
+        index++
+        val minuteStart = index
+        while (index < value.length && index - minuteStart < 2 && value[index] in '0'..'9') {
+            index++
+        }
+        if (index - minuteStart != 2) return false
+        return index == value.length || TaskName.isWhiteSpace(value[index].code)
     }
 }

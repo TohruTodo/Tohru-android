@@ -17,8 +17,8 @@ import org.junit.Test
 
 class TextContextMenuStateTest {
     private val provider = object : TextContextMenuDataProvider {
-        override fun position(anchor: LayoutCoordinates): Offset = Offset.Zero
-        override fun contentBounds(anchor: LayoutCoordinates): Rect = Rect.Zero
+        override fun position(destinationCoordinates: LayoutCoordinates): Offset = Offset.Zero
+        override fun contentBounds(destinationCoordinates: LayoutCoordinates): Rect = Rect.Zero
         override fun data(): TextContextMenuData = TextContextMenuData(emptyList())
     }
 

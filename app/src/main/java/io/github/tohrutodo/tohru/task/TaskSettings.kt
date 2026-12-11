@@ -7,8 +7,9 @@ object TaskSettings {
     const val DEFAULT_NOTE = "note"
 
     fun parseList(raw: String): Set<String> = raw.split(',')
-        .mapNotNull { it.trim().lowercase().takeIf(String::isNotEmpty) }
+        .mapNotNull(TaskName::prefix)
         .toSet()
 
-    fun encode(values: Set<String>): String = values.sorted().joinToString(", ")
+    fun encode(values: Set<String>): String =
+        values.sortedWith(TaskName::compareCodePoints).joinToString(", ")
 }

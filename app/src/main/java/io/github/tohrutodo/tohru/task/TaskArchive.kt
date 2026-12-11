@@ -18,6 +18,7 @@ object TaskArchive {
         val tasks: List<Task>,
         val readmes: List<ReadmeDoc>,
         val orderText: String?,
+        val configText: String? = null,
     )
 
     fun export(tasksDir: File, target: File): Int {
@@ -42,6 +43,12 @@ object TaskArchive {
                     order.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
+                val config = File(tasksDir, TaskConfigFile.NAME)
+                if (config.isFile) {
+                    zip.putNextEntry(ZipEntry("tasks/${TaskConfigFile.NAME}"))
+                    config.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
             }
             AtomicFiles.moveInto(temp, target)
         } finally {
@@ -54,6 +61,7 @@ object TaskArchive {
         val tasks = mutableListOf<Task>()
         val readmes = mutableListOf<ReadmeDoc>()
         var orderText: String? = null
+        var configText: String? = null
         ZipInputStream(FileInputStream(zip)).use { input ->
             while (true) {
                 val entry = input.nextEntry ?: break
@@ -68,6 +76,8 @@ object TaskArchive {
                 }
                 if (leaf == "_order.json") {
                     orderText = input.readBytes().toString(Charsets.UTF_8)
+                } else if (leaf == TaskConfigFile.NAME) {
+                    configText = input.readBytes().toString(Charsets.UTF_8)
                 } else if (leaf.endsWith(".md")) {
                     val text = input.readBytes().toString(Charsets.UTF_8)
                     if (leaf.substringAfterLast('/') == ReadmeDoc.README_NAME) {
@@ -80,6 +90,6 @@ object TaskArchive {
                 input.closeEntry()
             }
         }
-        return Imported(tasks, readmes, orderText)
+        return Imported(tasks, readmes, orderText, configText)
     }
 }

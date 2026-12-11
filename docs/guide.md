@@ -12,51 +12,13 @@ access for paths outside the app sandbox.
 
 ## Task files
 
-A task lives at `tasks/[<state>/][<group>/][<topic>/]<id>_<slug>.md`.
-State folders come first, then the group and topic folders, then the file.
+Tasks live under `tasks/`. A task is a Markdown file with a frontmatter header
+(`id`, `title`, `created`, `updated`). Groups and topics map to folders, `_done`
+and `_archived` carry state, `_order.json` stores manual order, and
+`_config.json` stores repository settings.
 
-```text
-tasks/
-├── README.md                    # optional folder notes
-├── _order.json                  # manual sibling order
-├── work/
-│   └── reports/
-│       └── 1732000000000-0001_work_reports_weekly_report.md
-├── _done/
-│   └── work/
-│       └── 1732000000000-0002_work_review_pr.md
-└── _archived/
-    └── _done/
-        └── 1732000000000-0003_old_task.md
-```
-
-Each file starts with a frontmatter header:
-
-```markdown
----
-id: 1732000000000-0001
-title: Work(reports): Weekly report
-created: 1732000000000
-updated: 1732000000000
----
-
-Body text in Markdown.
-```
-
-- `id`, `title`, `created`, and `updated` are required. Times are Unix epoch
-  milliseconds.
-- A title of the form `group(topic): text` sets the folder path. A plain title
-  stays ungrouped. Use `_` for a space in a group name.
-- The folder stores the state. Open tasks have no state folder, done tasks use
-  `_done`, archived tasks use `_archived`, and archived tasks that were done use
-  `_archived/_done`.
-- Folder names and file slugs follow one rule: Unicode NFC, lowercase, keep
-  Unicode letters, marks, and digits, replace every other run with `_`, and cap
-  the slug at 48 characters.
-- A file outside the path implied by its title is ignored. Tohru does not move
-  it.
-- Task links are relative Markdown links to the target file. Rename and state
-  changes rewrite incoming links.
+The on-disk format, canonical paths, links, and read/write behavior are defined
+by the [Tohru contract v1](https://github.com/TohruTodo/Tohru-contract/blob/v1.0.0/spec/v1/task-format.md).
 
 ## Features
 
@@ -197,6 +159,9 @@ Body text in Markdown.
 ## Build
 
 Requirements: JDK 21 and the Android SDK with platform 37.
+
+Unit tests read the shared fixtures from `contract/`. Clone the contract
+repository there before running tests.
 
 ```sh
 ./gradlew :app:testDebugUnitTest

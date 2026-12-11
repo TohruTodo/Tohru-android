@@ -51,8 +51,12 @@
     <string name="git_conflict_local">Bản máy này</string>
     <string name="git_conflict_remote">Bản từ remote</string>
     <string name="git_conflict_deleted_suffix">%1$s (đã xoá)</string>
-    <string name="git_conflict_line_count">%1$d dòng</string>
-    <string name="git_conflict_custom">Đã sửa tay (%1$d dòng).</string>
+    <plurals name="git_conflict_line_count">
+        <item quantity="other">%1$d dòng</item>
+    </plurals>
+    <plurals name="git_conflict_custom">
+        <item quantity="other">Đã sửa tay (%1$d dòng).</item>
+    </plurals>
     <string name="git_conflict_show_diff">Xem khác biệt</string>
     <string name="git_conflict_hide_diff">Ẩn khác biệt</string>
     <string name="git_conflict_edit">Sửa</string>
@@ -70,7 +74,7 @@
     <string name="git_dirty_kind_moved">Chuyển</string>
     <string name="git_dirty_kind_conflicting">Xung đột</string>
     <string name="git_task_title">Nhiệm vụ</string>
-    <string name="git_task_insert_link">Chèn link...</string>
+    <string name="git_task_insert_link">Chèn link…</string>
     <string name="git_link_title">Chèn link</string>
     <string name="git_link_task">Task</string>
     <string name="git_link_heading_current">Đề mục trong tài liệu này</string>
@@ -84,7 +88,9 @@
     <string name="git_task_loading">Đang tải…</string>
     <string name="git_task_pick_title">Chọn nhiệm vụ</string>
     <string name="git_task_pick_empty">Không tìm thấy task</string>
-    <string name="git_task_meta">%1$s | %2$d ký tự</string>
+    <plurals name="git_task_meta">
+        <item quantity="other">%1$s | %2$d ký tự</item>
+    </plurals>
     <string name="git_history_title">Lịch sử Git</string>
     <string name="git_history_filter_all">Tất cả</string>
     <string name="git_history_filter_branch">Nhánh</string>
@@ -96,5 +102,7 @@
     <string name="git_history_stat">+%1$d −%2$d</string>
     <string name="git_history_no_diff">Không có diff văn bản.</string>
     <string name="git_view_all">Xem tất cả</string>
-    <string name="git_changes_new">%1$d mới</string>
+    <plurals name="git_changes_new">
+        <item quantity="other">%1$d mới</item>
+    </plurals>
 </resources>

@@ -57,8 +57,14 @@
     <string name="git_conflict_local">This device</string>
     <string name="git_conflict_remote">Remote</string>
     <string name="git_conflict_deleted_suffix">%1$s (deleted)</string>
-    <string name="git_conflict_line_count">%1$d lines</string>
-    <string name="git_conflict_custom">Edited manually (%1$d lines).</string>
+    <plurals name="git_conflict_line_count">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="git_conflict_custom">
+        <item quantity="one">Edited manually (%1$d line).</item>
+        <item quantity="other">Edited manually (%1$d lines).</item>
+    </plurals>
     <string name="git_conflict_show_diff">Show diff</string>
     <string name="git_conflict_hide_diff">Hide diff</string>
     <string name="git_conflict_edit">Edit</string>
@@ -76,7 +82,7 @@
     <string name="git_dirty_kind_moved">Moved</string>
     <string name="git_dirty_kind_conflicting">Conflicting</string>
     <string name="git_task_title">Task</string>
-    <string name="git_task_insert_link">Insert link...</string>
+    <string name="git_task_insert_link">Insert link…</string>
     <string name="git_link_title">Insert link</string>
     <string name="git_link_task">Task</string>
     <string name="git_link_heading_current">Heading in this document</string>
@@ -90,7 +96,10 @@
     <string name="git_task_loading">Loading…</string>
     <string name="git_task_pick_title">Choose a task</string>
     <string name="git_task_pick_empty">No tasks found</string>
-    <string name="git_task_meta">%1$s | %2$d characters</string>
+    <plurals name="git_task_meta">
+        <item quantity="one">%1$s | %2$d character</item>
+        <item quantity="other">%1$s | %2$d characters</item>
+    </plurals>
     <string name="git_history_title">Git history</string>
     <string name="git_history_filter_all">All</string>
     <string name="git_history_filter_branch">Branch</string>
@@ -102,5 +111,8 @@
     <string name="git_history_stat">+%1$d −%2$d</string>
     <string name="git_history_no_diff">No text diff.</string>
     <string name="git_view_all">View all</string>
-    <string name="git_changes_new">%1$d new</string>
+    <plurals name="git_changes_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
 </resources>

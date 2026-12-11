@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -305,7 +306,7 @@ fun MainScreen(
         if (ordered.isEmpty()) return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Tohru", TaskCopy.format(ordered)))
-        scope.launch { snackbar.showSnackbar(resources.getString(R.string.app_copied, ordered.size)) }
+        scope.launch { snackbar.showSnackbar(resources.getQuantityString(R.plurals.app_copied, ordered.size, ordered.size)) }
     }
 
     // The header lives inside each page's list, so it scrolls away with the
@@ -583,7 +584,7 @@ fun MainScreen(
     if (confirmDeleteSelection) {
         ConfirmDialog(
             title = stringResource(R.string.app_delete_selected_title),
-            text = stringResource(R.string.app_delete_selected_message, selectedIds.size),
+            text = pluralStringResource(R.plurals.app_delete_selected_message, selectedIds.size, selectedIds.size),
             confirmLabel = stringResource(R.string.app_delete_selected_confirm),
             onConfirm = {
                 confirmDeleteSelection = false

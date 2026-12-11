@@ -1,5 +1,6 @@
 package io.github.tohrutodo.tohru.ui
 
+import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -48,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,6 +78,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -181,7 +184,7 @@ fun TaskDetailScreen(
     var searchMode by rememberSaveable(taskId) { mutableStateOf(SearchMode.EXACT) }
     var searchMatchCase by rememberSaveable(taskId) { mutableStateOf(false) }
     var searchWholeWord by rememberSaveable(taskId) { mutableStateOf(false) }
-    var activeSearchMatch by rememberSaveable(taskId) { mutableStateOf(0) }
+    var activeSearchMatch by rememberSaveable(taskId) { mutableIntStateOf(0) }
     val body = bodyValue.text
     val documentHeadings = remember(body) { MarkdownDocument.headings(body) }
     val documentAnchors = remember(documentHeadings) { MarkdownDocument.anchors(documentHeadings) }
@@ -1146,6 +1149,8 @@ private fun lineStartOffset(text: String, line: Int): Int {
     return text.length
 }
 
+// The modifier targets the title field, not the page root.
+@SuppressLint("ModifierParameter")
 @Composable
 private fun DetailPage(
     listState: LazyListState,
@@ -1398,8 +1403,8 @@ private fun MarkdownField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     style: TextStyle,
-    minHeight: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    minHeight: Dp = 0.dp,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
@@ -1457,8 +1462,9 @@ private fun formatDay(millis: Long): String {
 @Composable
 private fun DetailMeta(task: Task, body: String) {
     Text(
-        text = stringResource(
-            R.string.git_task_meta,
+        text = pluralStringResource(
+            R.plurals.git_task_meta,
+            body.length,
             formatDay(maxOf(task.created, task.updated)),
             body.length,
         ),

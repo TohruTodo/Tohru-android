@@ -17,9 +17,12 @@ import io.github.tohrutodo.tohru.task.OrderFile
 import io.github.tohrutodo.tohru.task.ReadmeDoc
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskArchive
+import io.github.tohrutodo.tohru.task.TaskConfig
+import io.github.tohrutodo.tohru.task.TaskConfigFile
 import io.github.tohrutodo.tohru.task.TaskFile
 import io.github.tohrutodo.tohru.task.TaskLinkIndex
 import io.github.tohrutodo.tohru.task.TaskLinks
+import io.github.tohrutodo.tohru.task.TaskName
 import io.github.tohrutodo.tohru.task.TaskOrder
 import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.task.TaskTree
@@ -42,11 +45,17 @@ class TaskStore(
     private val tasksDir: File,
     private val onChanged: suspend () -> Unit = {},
     private val cacheFile: File? = null,
+    private val legacyConfig: TaskConfig = TaskConfig(),
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val orderFile = File(tasksDir, "_order.json")
+    private val configFile = File(tasksDir, TaskConfigFile.NAME)
     private var fileById: Map<String, File> = emptyMap()
     private val _tasks = MutableStateFlow(emptyList<Task>())
     val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
+
+    private val _config = MutableStateFlow(TaskConfig())
+    val config: StateFlow<TaskConfig> = _config.asStateFlow()
 
     private val _order = MutableStateFlow(TaskOrder())
     val order: StateFlow<TaskOrder> = _order.asStateFlow()
@@ -82,6 +91,7 @@ class TaskStore(
         val order: TaskOrder,
         val filesById: Map<String, File>,
         val readmes: List<ReadmeDoc>,
+        val config: TaskConfig,
     )
 
     private data class CachedTask(
@@ -181,6 +191,8 @@ class TaskStore(
     suspend fun refresh() {
         val loaded = withContext(Dispatchers.IO) {
             tasksDir.mkdirs()
+            val config = resolvedConfig()
+            TaskParser.configureInbox(config.inboxPrefixes)
             val readmes = mutableListOf<ReadmeDoc>()
             val persisted = readCache()
             val files = tasksDir.walkTopDown()
@@ -193,7 +205,7 @@ class TaskStore(
                         reportFailure(error)
                         return@mapNotNull null
                     }
-                    if (body.isBlank()) {
+                    if (TaskName.trim(body).isEmpty()) {
                         runCatching { AtomicFiles.writeBatch(mapOf(file to null)) }
                             .onFailure(::reportFailure)
                     } else {
@@ -235,7 +247,7 @@ class TaskStore(
                 }
             }
             val byId = parsed
-                .filter { (_, entry) -> entry.task.title.isNotBlank() }
+                .filter { (_, entry) -> TaskName.trim(entry.task.title).isNotEmpty() }
                 .groupBy { it.second.task.id }
             val chosen = linkedMapOf<String, Task>()
             val keptFiles = linkedMapOf<String, File>()
@@ -243,7 +255,12 @@ class TaskStore(
             byId.forEach { (id, copies) ->
                 val keep = copies.maxWithOrNull(
                     compareBy<Pair<File, CachedTask>> { it.second.task.updated }
-                        .thenBy { TaskFile.relativePath(tasksDir, it.first) },
+                        .thenComparator { left, right ->
+                            TaskName.compareCodePoints(
+                                TaskFile.relativePath(tasksDir, left.first),
+                                TaskFile.relativePath(tasksDir, right.first),
+                            )
+                        },
                 )!!
                 if (copies.size == 1) {
                     chosen[id] = keep.second.task
@@ -318,11 +335,12 @@ class TaskStore(
                 )
             }
             writeCache()
-            Loaded(tasks, order, keptFiles, readmes.sortedBy { it.path })
+            Loaded(tasks, order, keptFiles, readmes.sortedBy { it.path }, config)
         }
         _tasks.value = loaded.tasks
         _order.value = loaded.order
         _readmes.value = loaded.readmes
+        _config.value = loaded.config
         fileById = loaded.filesById
         targetsById.clear()
         loaded.tasks.forEach { task ->
@@ -333,11 +351,94 @@ class TaskStore(
         rebuildLinks()
     }
 
+    private fun resolvedConfig(): TaskConfig {
+        if (!configFile.isFile) return legacyNormalized()
+        val text = runCatching { configFile.readText() }.getOrNull() ?: return legacyNormalized()
+        return TaskConfigFile.parse(text)
+    }
+
+    private fun legacyNormalized(): TaskConfig = TaskConfig(
+        inboxPrefixes = TaskConfigFile.normalized(legacyConfig.inboxPrefixes, forceInbox = true),
+        notePrefixes = TaskConfigFile.normalized(legacyConfig.notePrefixes, forceInbox = false),
+    )
+
+    // Writes the repository copy once when an older repository has none.
+    suspend fun ensureConfig() = recorded {
+        if (configFile.isFile) {
+            val config = resolvedConfig()
+            _config.value = config
+            TaskParser.configureInbox(config.inboxPrefixes)
+            return@recorded
+        }
+        val config = legacyNormalized()
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                tasksDir.mkdirs()
+                if (!configFile.isFile) {
+                    record(configFile)
+                    AtomicFiles.writeText(configFile, TaskConfigFile.serialize(config))
+                }
+            }
+        }
+        _config.value = config
+        TaskParser.configureInbox(config.inboxPrefixes)
+        notifyChanged()
+    }
+
+    // Persists repository settings. An inbox alias change rewrites canonical
+    // paths and task links in the same pass.
+    suspend fun saveConfig(next: TaskConfig) = recorded {
+        val normalized = TaskConfig(
+            inboxPrefixes = TaskConfigFile.normalized(next.inboxPrefixes, forceInbox = true),
+            notePrefixes = TaskConfigFile.normalized(next.notePrefixes, forceInbox = false),
+        )
+        val previous = _config.value
+        if (normalized == previous) return@recorded
+        if (normalized.inboxPrefixes == previous.inboxPrefixes) {
+            writeConfig(normalized)
+            _config.value = normalized
+            notifyChanged()
+            return@recorded
+        }
+        TaskParser.configureInbox(normalized.inboxPrefixes)
+        var written: List<Task> = emptyList()
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                tasksDir.mkdirs()
+                val retasks = _tasks.value.map { it.copy() }
+                record(configFile)
+                AtomicFiles.writeText(configFile, TaskConfigFile.serialize(normalized))
+                try {
+                    written = writeTasksLocked(planWrites(retasks))
+                } catch (error: Throwable) {
+                    runCatching {
+                        AtomicFiles.writeText(configFile, TaskConfigFile.serialize(previous))
+                    }
+                    TaskParser.configureInbox(previous.inboxPrefixes)
+                    throw error
+                }
+            }
+        }
+        _config.value = normalized
+        applyTasks(written)
+        notifyChanged()
+    }
+
+    private suspend fun writeConfig(config: TaskConfig) {
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                tasksDir.mkdirs()
+                record(configFile)
+                AtomicFiles.writeText(configFile, TaskConfigFile.serialize(config))
+            }
+        }
+    }
+
     // Creates or replaces one README. Segments are the folder path below
     // tasks; an empty list writes tasks/README.md.
     suspend fun saveReadme(segments: List<String>, body: String) = recorded {
         if (!validReadmeSegments(segments)) return@recorded
-        if (body.isBlank()) {
+        if (TaskName.trim(body).isEmpty()) {
             deleteReadmeLocked(segments)
             return@recorded
         }
@@ -428,7 +529,7 @@ class TaskStore(
     }
 
     suspend fun save(task: Task) = recorded {
-        if (task.title.isBlank()) return@recorded
+        if (TaskName.trim(task.title).isEmpty()) return@recorded
         val current = _tasks.value.firstOrNull { it.id == task.id }
         if (current != null &&
             current.title == task.title &&
@@ -439,7 +540,7 @@ class TaskStore(
         ) {
             return@recorded
         }
-        val stamped = task.copy(updated = System.currentTimeMillis())
+        val stamped = task.copy(updated = now())
         try {
             val written = writeTasks(listOf(stamped))
             applyTasks(written)
@@ -550,8 +651,21 @@ class TaskStore(
     }
 
     suspend fun importArchive(zip: File, mode: TaskArchive.MergeMode): Int = recorded {
-        val imported = withContext(Dispatchers.IO) { TaskArchive.read(zip) }
-        val incomingTasks = imported.tasks.filter { it.title.isNotBlank() }
+        var imported = withContext(Dispatchers.IO) { TaskArchive.read(zip) }
+        val importedConfig = imported.configText?.let(TaskConfigFile::parse)
+        if (importedConfig != null && _tasks.value.isEmpty() && importedConfig != _config.value) {
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    tasksDir.mkdirs()
+                    record(configFile)
+                    AtomicFiles.writeText(configFile, TaskConfigFile.serialize(importedConfig))
+                }
+            }
+            _config.value = importedConfig
+            TaskParser.configureInbox(importedConfig.inboxPrefixes)
+            imported = imported.copy(tasks = imported.tasks.map { it.copy() })
+        }
+        val incomingTasks = imported.tasks.filter { TaskName.trim(it.title).isNotEmpty() }
         val current = _tasks.value.associateBy { it.id }
         val outgoing = incomingTasks.mapNotNull { incoming ->
             when {
@@ -650,41 +764,46 @@ class TaskStore(
         var written: List<Task> = emptyList()
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
-                tasksDir.mkdirs()
-                val planned = planWrites(tasks)
-                val previous = _tasks.value.associateBy { it.id }
-                val changes = linkedMapOf<File, ByteArray?>()
-                val moves = mutableListOf<Pair<File, File>>()
-                planned.forEach { task ->
-                    val target = TaskFile.taskFile(tasksDir, task)
-                    val old = fileById[task.id]
-                    val unchanged = previous[task.id]?.let { before ->
-                        before.title == task.title &&
-                            before.body == task.body &&
-                            before.created == task.created &&
-                            before.updated == task.updated
-                    } == true
-                    // State-only changes move the stored bytes; any field or
-                    // link change rewrites the file.
-                    if (old != null && old != target && old.isFile && !target.exists() && unchanged) {
-                        moves += old to target
-                    } else {
-                        old?.takeIf { it != target }?.let { changes[it] = null }
-                        changes[target] = TaskFile.serialize(task).toByteArray(Charsets.UTF_8)
-                    }
-                }
-                changes.keys.forEach(::record)
-                moves.forEach { (source, target) ->
-                    record(source)
-                    record(target)
-                }
-                AtomicFiles.writeBatch(changes)
-                AtomicFiles.moveBatch(moves)
-                fileById = fileById + planned.associate { it.id to TaskFile.taskFile(tasksDir, it) }
-                written = planned
+                written = writeTasksLocked(tasks)
             }
         }
         return written
+    }
+
+    // Callers hold writeMutex and run on Dispatchers.IO.
+    private fun writeTasksLocked(tasks: List<Task>): List<Task> {
+        tasksDir.mkdirs()
+        val planned = planWrites(tasks)
+        val previous = _tasks.value.associateBy { it.id }
+        val changes = linkedMapOf<File, ByteArray?>()
+        val moves = mutableListOf<Pair<File, File>>()
+        planned.forEach { task ->
+            val target = TaskFile.taskFile(tasksDir, task)
+            val old = fileById[task.id]
+            val unchanged = previous[task.id]?.let { before ->
+                before.title == task.title &&
+                    before.body == task.body &&
+                    before.created == task.created &&
+                    before.updated == task.updated
+            } == true
+            // State-only changes move the stored bytes; any field or
+            // link change rewrites the file.
+            if (old != null && old != target && old.isFile && !target.exists() && unchanged) {
+                moves += old to target
+            } else {
+                old?.takeIf { it != target }?.let { changes[it] = null }
+                changes[target] = TaskFile.serialize(task).toByteArray(Charsets.UTF_8)
+            }
+        }
+        changes.keys.forEach(::record)
+        moves.forEach { (source, target) ->
+            record(source)
+            record(target)
+        }
+        AtomicFiles.writeBatch(changes)
+        AtomicFiles.moveBatch(moves)
+        fileById = fileById + planned.associate { it.id to TaskFile.taskFile(tasksDir, it) }
+        return planned
     }
 
     // Resolves the new paths of this batch before touching the disk, so link

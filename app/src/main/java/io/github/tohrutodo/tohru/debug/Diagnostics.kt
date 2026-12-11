@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import io.github.tohrutodo.tohru.io.AtomicFiles
 import io.github.tohrutodo.tohru.sync.SyncSettings
+import io.github.tohrutodo.tohru.task.TaskContract
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -49,6 +50,7 @@ object Diagnostics {
                 appendLine("time: ${Date()}")
                 appendLine("package: ${context.packageName}")
                 appendLine("version: ${version(context)}")
+                appendLine("contract: ${TaskContract.VERSION}")
                 appendLine("android: ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
                 appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL}")
                 appendLine("repo: ${SyncSettings.readRepoPath(prefs, context.filesDir)}")

@@ -222,7 +222,7 @@ private fun ConflictCard(
             )
             if (choice is ConflictChoice.Custom) {
                 Text(
-                    text = stringResource(R.string.git_conflict_custom, choice.text.lines().size),
+                    text = pluralStringResource(R.plurals.git_conflict_custom, choice.text.lines().size, choice.text.lines().size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -269,7 +269,7 @@ private fun SideOption(
             )
             if (version.exists) {
                 Text(
-                    text = stringResource(R.string.git_conflict_line_count, version.lineCount),
+                    text = pluralStringResource(R.plurals.git_conflict_line_count, version.lineCount, version.lineCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

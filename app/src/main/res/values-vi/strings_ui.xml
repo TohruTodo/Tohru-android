@@ -23,7 +23,7 @@
     <string name="ui_detail_date_pattern">d \'tháng\' M HH:mm</string>
     <string name="ui_done">Xong</string>
     <string name="ui_choose_topic">Chọn chủ đề</string>
-    <string name="ui_search_open">Tìm...</string>
+    <string name="ui_search_open">Tìm…</string>
     <string name="ui_search_hint">Tìm</string>
     <string name="ui_search_exact">Chính xác</string>
     <string name="ui_search_wildcard">Wildcard</string>

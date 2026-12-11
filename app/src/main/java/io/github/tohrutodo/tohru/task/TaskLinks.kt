@@ -72,12 +72,13 @@ object TaskLinks {
     ): String {
         val source = normalizeLines(body)
         val root = parse(source)
-        val replacement = TaskFile.link(sourcePath, newPath)
         val edits = mutableListOf<Edit>()
         walk(root) { node ->
             if (node.type != MarkdownElementTypes.LINK_DESTINATION) return@walk
-            if (normalize(source.substring(node.startOffset, node.endOffset)) != oldLeaf) return@walk
-            if (source.substring(node.startOffset, node.endOffset) != replacement) {
+            val raw = source.substring(node.startOffset, node.endOffset)
+            if (normalize(raw) != oldLeaf) return@walk
+            val replacement = destination(raw, sourcePath, newPath)
+            if (raw != replacement) {
                 edits += Edit(node.startOffset, node.endOffset, replacement)
             }
             if (oldTitle == newTitle) return@walk
@@ -100,13 +101,30 @@ object TaskLinks {
         val edits = mutableListOf<Edit>()
         walk(root) { node ->
             if (node.type != MarkdownElementTypes.LINK_DESTINATION) return@walk
-            val leaf = normalize(source.substring(node.startOffset, node.endOffset)) ?: return@walk
+            val raw = source.substring(node.startOffset, node.endOffset)
+            val leaf = normalize(raw) ?: return@walk
             val target = pathByLeaf[leaf] ?: return@walk
-            val replacement = TaskFile.link(sourcePath, target)
-            if (source.substring(node.startOffset, node.endOffset) == replacement) return@walk
+            val replacement = destination(raw, sourcePath, target)
+            if (raw == replacement) return@walk
             edits += Edit(node.startOffset, node.endOffset, replacement)
         }
         return apply(body, source, edits)
+    }
+
+    // Relative path from the source file, with the fragment and angle
+    // brackets kept when the result needs them.
+    private fun destination(raw: String, sourcePath: String?, targetPath: String): String {
+        val trimmed = TaskName.trim(raw)
+        val inner = if (trimmed.startsWith("<") && trimmed.endsWith(">")) {
+            trimmed.substring(1, trimmed.length - 1)
+        } else {
+            trimmed
+        }
+        val fragmentAt = inner.indexOf('#')
+        val fragment = if (fragmentAt >= 0) inner.substring(fragmentAt) else ""
+        val base = TaskFile.link(sourcePath, targetPath).removeSurrounding("<", ">")
+        val value = base + fragment
+        return if (value.any { TaskName.isWhiteSpace(it.code) }) "<$value>" else value
     }
 
     fun escapeLabel(value: String): String =

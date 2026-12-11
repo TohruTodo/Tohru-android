@@ -133,7 +133,7 @@ fun GitPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     TohruBadge(
-                        stringResource(R.string.git_changes_new, state.dirtyFiles.size),
+                        pluralStringResource(R.plurals.git_changes_new, state.dirtyFiles.size, state.dirtyFiles.size),
                     )
                     Spacer(Modifier.weight(1f))
                     Row(

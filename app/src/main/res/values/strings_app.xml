@@ -16,16 +16,31 @@
     <string name="app_conflict_resolved">Conflict resolved; press Push when ready.</string>
     <string name="app_conflict_discarded">Conflict discarded.</string>
     <string name="app_share_title">Share Tohru</string>
-    <string name="app_export_done">Created a ZIP with %1$d items.</string>
+    <plurals name="app_export_done">
+        <item quantity="one">Created a ZIP with %1$d item.</item>
+        <item quantity="other">Created a ZIP with %1$d items.</item>
+    </plurals>
     <string name="app_export_failed">Could not export the ZIP.</string>
-    <string name="app_import_done">Imported %1$d items.</string>
+    <plurals name="app_import_done">
+        <item quantity="one">Imported %1$d item.</item>
+        <item quantity="other">Imported %1$d items.</item>
+    </plurals>
     <string name="app_import_failed">Could not import the ZIP.</string>
     <string name="app_archived">Archived</string>
-    <string name="app_archived_count">Archived %1$d items</string>
+    <plurals name="app_archived_count">
+        <item quantity="one">Archived %1$d item</item>
+        <item quantity="other">Archived %1$d items</item>
+    </plurals>
     <string name="app_undo">Undo</string>
     <string name="app_redo">Redo</string>
-    <string name="app_restored_count">Restored %1$d items</string>
-    <string name="app_deleted_count">Deleted %1$d items</string>
+    <plurals name="app_restored_count">
+        <item quantity="one">Restored %1$d item</item>
+        <item quantity="other">Restored %1$d items</item>
+    </plurals>
+    <plurals name="app_deleted_count">
+        <item quantity="one">Deleted %1$d item</item>
+        <item quantity="other">Deleted %1$d items</item>
+    </plurals>
     <string name="app_order_reset">Cleared the manual order</string>
     <string name="app_import_title">Import ZIP</string>
     <string name="app_import_message">Choose how to handle items with duplicate ids.</string>
@@ -51,13 +66,19 @@
     <string name="app_archive">Archive</string>
     <string name="app_delete_selected">Delete permanently</string>
     <string name="app_delete_selected_title">Delete permanently?</string>
-    <string name="app_delete_selected_message">%1$d items will be deleted and cannot be restored.</string>
+    <plurals name="app_delete_selected_message">
+        <item quantity="one">%1$d item will be deleted and cannot be restored.</item>
+        <item quantity="other">%1$d items will be deleted and cannot be restored.</item>
+    </plurals>
     <string name="app_delete_selected_confirm">Delete</string>
     <string name="app_tasks">Tasks</string>
     <string name="app_manage">Manage</string>
     <string name="app_archive_desc">Archive</string>
     <string name="app_settings_desc">Settings</string>
-    <string name="app_copied">Copied %1$d items</string>
+    <plurals name="app_copied">
+        <item quantity="one">Copied %1$d item</item>
+        <item quantity="other">Copied %1$d items</item>
+    </plurals>
     <string name="app_empty_no_match">No matching items</string>
     <string name="app_empty_no_tasks">No tasks yet</string>
     <string name="app_filter_hide">Hide filters</string>

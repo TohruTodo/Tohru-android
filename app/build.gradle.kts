@@ -101,6 +101,11 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
             )
         }
     }
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     buildFeatures {
         compose = true
     }
@@ -137,6 +142,12 @@ tasks.register("printVersionName") {
     doLast { println(appVersionName) }
 }
 
+tasks.withType<Test>().configureEach {
+    systemProperty("tohru.contract.dir", rootProject.file("contract").absolutePath)
+    inputs.dir(rootProject.file("contract/fixtures"))
+    inputs.file(rootProject.file("contract/VERSION"))
+}
+
 dependencies {
     val composeUi = "1.12.1"
     val deps = listOf(
@@ -152,6 +163,7 @@ dependencies {
     )
     deps.forEach { project.dependencies.add("implementation", it) }
     project.dependencies.add("testImplementation", "junit:junit:4.13.2")
+    project.dependencies.add("testImplementation", "org.json:json:20240303")
 
     val jgit = "5.13.5.202508271544-r"
     project.dependencies.add("implementation", "org.eclipse.jgit:org.eclipse.jgit:$jgit")

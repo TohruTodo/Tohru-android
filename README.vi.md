@@ -63,8 +63,9 @@ Dữ liệu nằm trong tệp thường. Không cần tài khoản hay máy ch�
 
 ## Tài liệu
 
-- [Hướng dẫn](docs/guide.vi.md): định dạng nhiệm vụ, tính năng, đồng bộ,
-  quyền và build.
+- [Hướng dẫn](docs/guide.vi.md): tính năng, đồng bộ, quyền và build.
+- [Contract](https://github.com/TohruTodo/Tohru-contract): định dạng nhiệm vụ,
+  mô hình đọc và fixture dùng chung.
 - [F-Droid](docs/fdroid.md): phiên bản, metadata cửa hàng và cách gửi.
 - [Nguyên tắc sản phẩm](https://github.com/TohruTodo/Tohru-docs): triết lý sản
   phẩm và quy tắc phát triển.

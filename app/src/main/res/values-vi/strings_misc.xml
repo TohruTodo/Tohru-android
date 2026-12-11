@@ -6,9 +6,13 @@
     <string name="archive_empty_title">Kho lưu trữ trống</string>
     <string name="archive_empty_hint">Mục đã lưu trữ sẽ xuất hiện ở đây</string>
     <string name="archive_delete_title">Xóa vĩnh viễn?</string>
-    <string name="archive_delete_message">%1$d mục sẽ bị xóa khỏi kho lưu trữ và không thể hoàn tác.</string>
+    <plurals name="archive_delete_message">
+        <item quantity="other">%1$d mục sẽ bị xóa khỏi kho lưu trữ và không thể hoàn tác.</item>
+    </plurals>
     <string name="archive_delete_confirm">Xóa</string>
-    <string name="archive_selected_title">Đã chọn %1$d</string>
+    <plurals name="archive_selected_title">
+        <item quantity="other">Đã chọn %1$d</item>
+    </plurals>
     <string name="archive_mark_undone">Bỏ đánh dấu xong</string>
     <string name="archive_mark_done">Đánh dấu xong</string>
     <string name="archive_copy_selected">Sao chép mục đã chọn</string>

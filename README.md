@@ -63,7 +63,9 @@ Data stays in plain files. No account or proprietary server is required.
 
 ## Documentation
 
-- [Guide](docs/guide.md): task format, features, sync, permissions, and build.
+- [Guide](docs/guide.md): features, sync, permissions, and build.
+- [Contract](https://github.com/TohruTodo/Tohru-contract): task format, read
+  model, and shared fixtures.
 - [F-Droid](docs/fdroid.md): versioning, store metadata, and submission.
 - [Product guidelines](https://github.com/TohruTodo/Tohru-docs): product
   philosophy and development rules.

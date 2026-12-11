@@ -12,51 +12,13 @@ tất cả tệp cho đường dẫn nằm ngoài vùng nhớ của ứng dụng
 
 ## Tệp nhiệm vụ
 
-Mỗi nhiệm vụ nằm tại `tasks/[<trạng thái>/][<nhóm>/][<chủ đề>/]<id>_<slug>.md`.
-Thư mục trạng thái đứng trước, rồi đến thư mục nhóm và chủ đề, cuối cùng là tệp.
+Nhiệm vụ nằm dưới `tasks/`. Mỗi nhiệm vụ là một tệp Markdown có frontmatter
+(`id`, `title`, `created`, `updated`). Nhóm và chủ đề ánh xạ thành thư mục,
+`_done` và `_archived` giữ trạng thái, `_order.json` giữ thứ tự thủ công, và
+`_config.json` giữ cấu hình của kho.
 
-```text
-tasks/
-├── README.md                    # ghi chú tuỳ chọn cho thư mục
-├── _order.json                  # thứ tự thủ công của các mục cùng cấp
-├── work/
-│   └── reports/
-│       └── 1732000000000-0001_work_reports_weekly_report.md
-├── _done/
-│   └── work/
-│       └── 1732000000000-0002_work_review_pr.md
-└── _archived/
-    └── _done/
-        └── 1732000000000-0003_old_task.md
-```
-
-Mỗi tệp bắt đầu bằng khối frontmatter:
-
-```markdown
----
-id: 1732000000000-0001
-title: Work(reports): Weekly report
-created: 1732000000000
-updated: 1732000000000
----
-
-Nội dung Markdown.
-```
-
-- `id`, `title`, `created` và `updated` là bắt buộc. Thời gian tính bằng
-  mili giây Unix epoch.
-- Tiêu đề dạng `nhóm(chủ đề): nội dung` quyết định đường dẫn thư mục. Tiêu đề
-  thường không thuộc nhóm nào. Dùng `_` thay cho dấu cách trong tên nhóm.
-- Thư mục quyết định trạng thái. Nhiệm vụ đang mở không có thư mục trạng thái,
-  nhiệm vụ đã xong dùng `_done`, nhiệm vụ đã lưu trữ dùng `_archived`, và nhiệm
-  vụ đã xong rồi lưu trữ dùng `_archived/_done`.
-- Tên thư mục và slug tệp theo cùng một quy tắc: Unicode NFC, chữ thường, giữ
-  chữ cái, dấu kết hợp và chữ số Unicode, mỗi cụm ký tự khác thay bằng `_`,
-  slug tối đa 48 ký tự.
-- Tệp nằm ngoài đường dẫn ứng với tiêu đề sẽ bị bỏ qua. Tohru không di chuyển
-  tệp đó.
-- Liên kết nhiệm vụ là liên kết Markdown tương đối tới tệp đích. Khi đổi tên
-  hoặc đổi trạng thái, các liên kết trỏ tới tệp được cập nhật.
+Định dạng trên đĩa, đường dẫn chuẩn, liên kết và hành vi đọc/ghi theo
+[contract Tohru v1](https://github.com/TohruTodo/Tohru-contract/blob/v1.0.0/spec/v1/task-format.md).
 
 ## Tính năng
 
@@ -203,6 +165,9 @@ Nội dung Markdown.
 ## Build
 
 Yêu cầu: JDK 21 và Android SDK có platform 37.
+
+Unit test đọc fixture dùng chung từ `contract/`. Clone repo contract vào đó
+trước khi chạy test.
 
 ```sh
 ./gradlew :app:testDebugUnitTest

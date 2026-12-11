@@ -20,6 +20,7 @@ import io.github.tohrutodo.tohru.sync.SyncController
 import io.github.tohrutodo.tohru.sync.SyncMessages
 import io.github.tohrutodo.tohru.sync.SyncPersistence
 import io.github.tohrutodo.tohru.sync.SyncSettings
+import io.github.tohrutodo.tohru.task.TaskConfig
 import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.ui.SyncPrompter
 import java.io.File
@@ -87,6 +88,10 @@ class TohruApp : Application() {
             tasksDir = File(repo, "tasks"),
             onChanged = { git.autoCommit().getOrThrow() },
             cacheFile = File(cacheDir, "task-index.bin"),
+            legacyConfig = TaskConfig(
+                inboxPrefixes = SyncSettings.readInboxPrefixes(prefs),
+                notePrefixes = SyncSettings.readNotePrefixes(prefs),
+            ),
         )
     }
 

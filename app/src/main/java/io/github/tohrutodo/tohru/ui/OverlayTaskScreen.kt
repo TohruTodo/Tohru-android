@@ -52,7 +52,6 @@ import kotlinx.coroutines.launch
 import io.github.tohrutodo.tohru.R
 import io.github.tohrutodo.tohru.overlay.overlayEdgeGestures
 import io.github.tohrutodo.tohru.TohruApp
-import io.github.tohrutodo.tohru.sync.SyncSettings
 import io.github.tohrutodo.tohru.store.TaskStoreEvent
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskEditor
@@ -123,6 +122,7 @@ private fun OverlayTaskContent(
     }
     LaunchedEffect(app.store) {
         try {
+            app.store.ensureConfig()
             app.store.refresh()
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
@@ -136,7 +136,7 @@ private fun OverlayTaskContent(
     val order by app.store.order.collectAsStateWithLifecycle()
     val taskLinks by app.store.links.collectAsStateWithLifecycle()
     val collapsed by app.collapsed.collectAsStateWithLifecycle()
-    val notePrefixes = remember { SyncSettings.readNotePrefixes(app.prefs) }
+    val notePrefixes = app.store.config.collectAsStateWithLifecycle().value.notePrefixes
     val active = remember(tasks, notePrefixes) {
         tasks.filterNot { it.archived || it.parsed.prefix in notePrefixes }
     }

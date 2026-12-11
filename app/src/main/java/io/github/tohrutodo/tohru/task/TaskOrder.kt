@@ -1,5 +1,8 @@
 package io.github.tohrutodo.tohru.task
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 // Persisted manual ordering. Lists are ordered node ids:
 //   groups   -> prefix keys
 //   children -> prefix -> ["k:<taskId>", "t:<topic>", ...]
@@ -63,9 +66,8 @@ data class TaskOrder(
     }
 }
 
-// Minimal JSON subset reader/writer for the order file. The document is
-// written by this app only: an object with array fields and arrays-of-arrays
-// maps, all values are strings.
+// JSON reader and writer for the order file. The document is an object with
+// array fields and maps of string arrays; other shapes are ignored.
 object OrderFile {
     fun serialize(order: TaskOrder): String = buildString {
         append("{\n")
@@ -76,129 +78,39 @@ object OrderFile {
     }
 
     fun parse(text: String): TaskOrder {
-        val value = runCatching { Json(text).readDocument() }.getOrNull() ?: return TaskOrder()
-        val root = value as? Map<*, *> ?: return TaskOrder()
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return TaskOrder()
         return TaskOrder(
-            groups = stringList(root["groups"]),
-            children = arrayMap(root["children"]),
-            tasks = arrayMap(root["tasks"]),
+            groups = stringList(root.optJSONArray("groups")),
+            children = arrayMap(root.optJSONObject("children")),
+            tasks = arrayMap(root.optJSONObject("tasks")),
         )
     }
 
-    private fun stringList(value: Any?): List<String> =
-        (value as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+    private fun stringList(array: JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                (array.opt(index) as? String)?.let(::add)
+            }
+        }
+    }
 
-    private fun arrayMap(value: Any?): Map<String, List<String>> {
-        val map = value as? Map<*, *> ?: return emptyMap()
-        return map.entries.mapNotNull { (k, v) ->
-            val key = k as? String ?: return@mapNotNull null
-            key to stringList(v)
-        }.toMap()
+    private fun arrayMap(root: JSONObject?): Map<String, List<String>> {
+        if (root == null) return emptyMap()
+        val result = linkedMapOf<String, List<String>>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = stringList(root.optJSONArray(key))
+        }
+        return result
     }
 
     private fun array(values: List<String>): String =
-        values.joinToString(prefix = "[", postfix = "]") { "\"" + escape(it) + "\"" }
+        values.joinToString(prefix = "[", postfix = "]") { JsonText.quote(it) }
 
     private fun map(values: Map<String, List<String>>): String =
-        values.entries.joinToString(prefix = "{", postfix = "}") { (k, v) ->
-            "\"" + escape(k) + "\": " + array(v)
+        values.entries.joinToString(prefix = "{", postfix = "}") { (key, value) ->
+            JsonText.quote(key) + ": " + array(value)
         }
-
-    private fun escape(value: String): String =
-        value.replace("\\", "\\\\").replace("\"", "\\\"")
-
-    private class Json(private val text: String) {
-        private var index = 0
-
-        fun readDocument(): Any? {
-            val value = readValue()
-            skipWhitespace()
-            return value
-        }
-
-        private fun readValue(): Any? {
-            skipWhitespace()
-            if (index >= text.length) return null
-            return when (text[index]) {
-                '{' -> readObject()
-                '[' -> readArray()
-                '"' -> readString()
-                'n' -> { expect("null"); null }
-                else -> null
-            }
-        }
-
-        private fun readObject(): Map<String, Any?> {
-            val result = LinkedHashMap<String, Any?>()
-            index++ // {
-            skipWhitespace()
-            if (peek() == '}') { index++; return result }
-            while (index < text.length) {
-                skipWhitespace()
-                val key = readString() ?: return result
-                skipWhitespace()
-                if (peek() != ':') return result
-                index++
-                result[key] = readValue()
-                skipWhitespace()
-                when (peek()) {
-                    ',' -> index++
-                    '}' -> { index++; return result }
-                    else -> return result
-                }
-            }
-            return result
-        }
-
-        private fun readArray(): List<Any?> {
-            val result = ArrayList<Any?>()
-            index++ // [
-            skipWhitespace()
-            if (peek() == ']') { index++; return result }
-            while (index < text.length) {
-                result.add(readValue())
-                skipWhitespace()
-                when (peek()) {
-                    ',' -> index++
-                    ']' -> { index++; return result }
-                    else -> return result
-                }
-            }
-            return result
-        }
-
-        private fun readString(): String? {
-            skipWhitespace()
-            if (peek() != '"') return null
-            index++
-            val out = StringBuilder()
-            while (index < text.length) {
-                when (val c = text[index]) {
-                    '"' -> { index++; return out.toString() }
-                    '\\' -> {
-                        index++
-                        when (val esc = text.getOrNull(index)) {
-                            '"', '\\', '/' -> out.append(esc)
-                            'n' -> out.append('\n')
-                            't' -> out.append('\t')
-                            else -> out.append(esc)
-                        }
-                        index++
-                    }
-                    else -> { out.append(c); index++ }
-                }
-            }
-            return out.toString()
-        }
-
-        private fun peek(): Char? = text.getOrNull(index)
-
-        private fun skipWhitespace() {
-            while (index < text.length && text[index].isWhitespace()) index++
-        }
-
-        private fun expect(word: String) {
-            if (text.startsWith(word, index)) index += word.length
-        }
-    }
 }

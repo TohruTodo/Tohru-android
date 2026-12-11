@@ -70,9 +70,9 @@ import io.github.tohrutodo.tohru.sync.SyncAction
 import io.github.tohrutodo.tohru.sync.SyncSettings
 import io.github.tohrutodo.tohru.task.Task
 import io.github.tohrutodo.tohru.task.TaskArchive
+import io.github.tohrutodo.tohru.task.TaskConfig
 import io.github.tohrutodo.tohru.task.TaskFile
 import io.github.tohrutodo.tohru.task.TaskFilter
-import io.github.tohrutodo.tohru.task.TaskParser
 import io.github.tohrutodo.tohru.task.TaskSettings
 import io.github.tohrutodo.tohru.task.SelectionScope
 import io.github.tohrutodo.tohru.task.TaskSelection
@@ -162,8 +162,9 @@ fun AppRoot(
     val context = LocalContext.current
     val resources = LocalResources.current
     val prefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-    var inboxPrefixes by remember { mutableStateOf(SyncSettings.readInboxPrefixes(prefs)) }
-    var notePrefixes by remember { mutableStateOf(SyncSettings.readNotePrefixes(prefs)) }
+    val taskConfig by store.config.collectAsStateWithLifecycle()
+    val inboxPrefixes = taskConfig.inboxPrefixes
+    val notePrefixes = taskConfig.notePrefixes
     val collapsed by app.collapsed.collectAsStateWithLifecycle()
     fun toggleCollapsed(key: String) = app.toggleCollapsed(key)
 
@@ -249,9 +250,9 @@ fun AppRoot(
             }
         }
     }
-    LaunchedEffect(store, inboxPrefixes) {
-        TaskParser.configureInbox(inboxPrefixes)
+    LaunchedEffect(store) {
         try {
+            store.ensureConfig()
             store.refresh()
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
@@ -429,7 +430,7 @@ fun AppRoot(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(send, resources.getString(R.string.app_share_title)))
-                outcome = resources.getString(R.string.app_export_done, count)
+                outcome = resources.getQuantityString(R.plurals.app_export_done, count, count)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -449,7 +450,7 @@ fun AppRoot(
             var outcome: String? = null
             try {
                 val count = store.importArchive(file, mode)
-                outcome = resources.getString(R.string.app_import_done, count)
+                outcome = resources.getQuantityString(R.plurals.app_import_done, count, count)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -474,7 +475,7 @@ fun AppRoot(
             store.removeAll(ids)
             exitEdit()
             snackbar.showSnackbar(
-                resources.getString(R.string.app_deleted_count, ids.size),
+                resources.getQuantityString(R.plurals.app_deleted_count, ids.size, ids.size),
                 withDismissAction = true,
                 duration = SnackbarDuration.Short,
             )
@@ -490,7 +491,7 @@ fun AppRoot(
                 message = if (ids.size == 1) {
                     resources.getString(R.string.app_archived)
                 } else {
-                    resources.getString(R.string.app_archived_count, ids.size)
+                    resources.getQuantityString(R.plurals.app_archived_count, ids.size, ids.size)
                 },
                 actionLabel = resources.getString(R.string.app_undo),
                 withDismissAction = true,
@@ -656,7 +657,7 @@ fun AppRoot(
                         uiScope.launch {
                             store.setArchived(ids, false)
                             snackbar.showSnackbar(
-                                resources.getString(R.string.app_restored_count, ids.size),
+                                resources.getQuantityString(R.plurals.app_restored_count, ids.size, ids.size),
                                 withDismissAction = true,
                                 duration = SnackbarDuration.Short,
                             )
@@ -666,7 +667,7 @@ fun AppRoot(
                         uiScope.launch {
                             store.removeAll(ids)
                             snackbar.showSnackbar(
-                                resources.getString(R.string.app_deleted_count, ids.size),
+                                resources.getQuantityString(R.plurals.app_deleted_count, ids.size, ids.size),
                                 withDismissAction = true,
                                 duration = SnackbarDuration.Short,
                             )
@@ -718,16 +719,13 @@ fun AppRoot(
                     inboxPrefixes = inboxPrefixes,
                     notePrefixes = notePrefixes,
                     onTaskConfigChange = { inbox, note ->
-                        inboxPrefixes = inbox
-                        notePrefixes = note
-                        TaskParser.configureInbox(inbox)
                         uiScope.launch {
                             try {
-                                store.refresh()
+                                store.saveConfig(TaskConfig(inbox, note))
                             } catch (error: kotlinx.coroutines.CancellationException) {
                                 throw error
                             } catch (error: Exception) {
-                                Log.e("TohruTaskStore", "task config refresh failed", error)
+                                Log.e("TohruTaskStore", "task config save failed", error)
                                 snackbar.showSnackbar(resources.getString(R.string.app_task_data_error))
                             }
                         }

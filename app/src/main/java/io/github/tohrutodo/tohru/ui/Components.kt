@@ -194,8 +194,8 @@ fun LabelChip(
     label: String,
     container: Color,
     contentColor: Color,
-    icon: Int? = null,
     modifier: Modifier = Modifier,
+    icon: Int? = null,
 ) {
     Surface(
         modifier = modifier,
