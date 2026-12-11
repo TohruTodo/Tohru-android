@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,7 +43,12 @@ fun GroupTopicChips(
             prefixes
         }
     }
-    val topics = expandedGroup?.let { topicsByGroup[it] }.orEmpty()
+    var displayedGroup by remember { mutableStateOf(expandedGroup) }
+    LaunchedEffect(expandedGroup) {
+        if (expandedGroup != null) displayedGroup = expandedGroup
+    }
+    val topicGroup = expandedGroup ?: displayedGroup
+    val topics = topicGroup?.let { topicsByGroup[it] }.orEmpty()
     val topicChips = remember(topics, selectedTopic, expandedGroup, selectedGroup) {
         if (expandedGroup == selectedGroup && selectedTopic != null && selectedTopic !in topics) {
             listOf(selectedTopic) + topics
@@ -95,8 +104,13 @@ fun GroupTopicFilterChips(
     onGroupLongClick: (String) -> Unit,
     onTopicClick: (String) -> Unit,
 ) {
-    val topics = expandedGroup?.let { topicsByGroup[it] }.orEmpty()
-    val selectedTopicChips = expandedGroup?.let { selectedTopics[it] }.orEmpty()
+    var displayedGroup by remember { mutableStateOf(expandedGroup) }
+    LaunchedEffect(expandedGroup) {
+        if (expandedGroup != null) displayedGroup = expandedGroup
+    }
+    val topicGroup = expandedGroup ?: displayedGroup
+    val topics = topicGroup?.let { topicsByGroup[it] }.orEmpty()
+    val selectedTopicChips = topicGroup?.let { selectedTopics[it] }.orEmpty()
     val chooseTopic = stringResource(R.string.ui_choose_topic)
     val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
