@@ -61,6 +61,7 @@ fun ManagePage(
     val ordered = TaskSorting.alphabetical(tasks)
     val noteTasks = ordered.filter { it.parsed.prefix in notePrefixes }
     val bodyTasks = ordered.filterNot { it.parsed.prefix in notePrefixes }
+    val window = rememberWindowLayout()
 
     @Composable
     fun TaskItem(task: Task) {
@@ -105,7 +106,7 @@ fun ManagePage(
     }
 
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
+        columns = StaggeredGridCells.Fixed(if (window.wide) 3 else 2),
         modifier = modifier.fillMaxSize(),
         state = gridState,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 112.dp),

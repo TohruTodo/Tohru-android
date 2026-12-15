@@ -31,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -152,6 +154,10 @@ fun MainScreen(
 ) {
     val pagerState = rememberPagerState(initialPage = page) { 2 }
     val scope = rememberCoroutineScope()
+    val window = rememberWindowLayout()
+    // A short window is a landscape phone: vertical room matters more than
+    // width, so the tabs move to the side rail even below the medium class.
+    val useRail = window.wide || window.short
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteSelection by remember { mutableStateOf(false) }
     val tasksListState = rememberLazyListState()
@@ -351,6 +357,23 @@ fun MainScreen(
         )
     }
 
+    // The bottom bar and the rail share one destination rule: the picked
+    // board scrolls back to its top before anything else moves.
+    fun openPage(target: Int) {
+        if (page == target) {
+            scope.launch {
+                if (target == PAGE_MANAGE) {
+                    manageGridState.animateScrollToItem(0)
+                } else {
+                    tasksListState.animateScrollToItem(0)
+                }
+            }
+        } else {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            scope.launch { pagerState.animateScrollToPage(target) }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -459,7 +482,7 @@ fun MainScreen(
             }
         },
         bottomBar = {
-            if (!editMode) {
+            if (!editMode && !useRail) {
                 NavigationBar(
                     modifier = Modifier
                         .navigationBarsPadding()
@@ -468,14 +491,7 @@ fun MainScreen(
                 ) {
                     NavigationBarItem(
                         selected = page == PAGE_MANAGE,
-                        onClick = {
-                            if (page == PAGE_MANAGE) {
-                                scope.launch { manageGridState.animateScrollToItem(0) }
-                            } else {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                scope.launch { pagerState.animateScrollToPage(PAGE_MANAGE) }
-                            }
-                        },
+                        onClick = { openPage(PAGE_MANAGE) },
                         icon = {
                             Icon(painterResource(R.drawable.ic_note), contentDescription = null)
                         },
@@ -483,14 +499,7 @@ fun MainScreen(
                     )
                     NavigationBarItem(
                         selected = page == PAGE_TASKS,
-                        onClick = {
-                            if (page == PAGE_TASKS) {
-                                scope.launch { tasksListState.animateScrollToItem(0) }
-                            } else {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                scope.launch { pagerState.animateScrollToPage(PAGE_TASKS) }
-                            }
-                        },
+                        onClick = { openPage(PAGE_TASKS) },
                         icon = {
                             Icon(painterResource(R.drawable.ic_task), contentDescription = null)
                         },
@@ -500,83 +509,111 @@ fun MainScreen(
             }
         },
     ) { padding ->
-        Box(
+        Row(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(connection),
-            ) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                    // Rows swipe away from the board they leave: the tab
-                    // gesture and the row gesture never share a direction.
-                    userScrollEnabled = !editMode,
-                    beyondViewportPageCount = 1,
-                ) { pageIndex ->
-                    val emptyTitle = if (query.isNotBlank()) {
-                        stringResource(R.string.app_empty_no_match)
-                    } else {
-                        stringResource(R.string.app_empty_no_tasks)
-                    }
-                    if (pageIndex == PAGE_MANAGE) {
-                        ManagePage(
-                            tasks = filteredManage,
-                            notePrefixes = notePrefixes,
-                            gridState = manageGridState,
-                            header = manageHeader,
-                            gitPanel = gitPanel,
-                            readmeNodes = readmeNodes,
-                            readmeQuery = query,
-                            onOpenReadme = onOpenReadme,
-                            emptyTitle = emptyTitle,
-                            editMode = editMode,
-                            selection = selection,
-                            openRowKey = openRowKey,
-                            onOpenRow = { openRowKey = it },
-                            onToggleNode = onToggleNode,
-                            onEnterEdit = onEnterEditNode,
-                            onEditTask = onEditTask,
-                            onOpenDetail = onOpenDetail,
-                        )
-                    } else {
-                        TasksPage(
-                            rows = rows,
-                            tasks = taskActive,
-                            selection = selection,
-                            editMode = editMode,
-                            listState = tasksListState,
-                            openRowKey = openRowKey,
-                            onOpenRow = { openRowKey = it },
-                            header = tasksHeader,
-                            emptyTitle = emptyTitle,
-                            onToggleCollapse = onToggleCollapse,
-                            onToggleNode = onToggleNode,
-                            onToggleDone = onToggleDone,
-                            onEnterEdit = onEnterEditNode,
-                            onEditTask = onEditTask,
-                            onOpenDetail = onOpenDetail,
-                            onMove = onMove,
-                            dragEnabled = query.isBlank(),
-                        )
-                    }
+            if (useRail && !editMode) {
+                // The rail clears the bottom bar, so short landscape windows
+                // keep their height for the boards.
+                NavigationRail(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                    NavigationRailItem(
+                        selected = page == PAGE_MANAGE,
+                        onClick = { openPage(PAGE_MANAGE) },
+                        icon = {
+                            Icon(painterResource(R.drawable.ic_note), contentDescription = null)
+                        },
+                        label = { Text(stringResource(R.string.app_manage)) },
+                    )
+                    NavigationRailItem(
+                        selected = page == PAGE_TASKS,
+                        onClick = { openPage(PAGE_TASKS) },
+                        icon = {
+                            Icon(painterResource(R.drawable.ic_task), contentDescription = null)
+                        },
+                        label = { Text(stringResource(R.string.app_tasks)) },
+                    )
                 }
             }
-            if (!editMode) {
-                QuickAddFab(
-                    canUndo = canUndo,
-                    canRedo = canRedo,
-                    onAdd = { showAdd = true },
-                    onNewDetail = onNewDetail,
-                    onUndo = onUndo,
-                    onRedo = onRedo,
-                    gitBusy = gitBusy,
-                    onSync = onSync,
-                )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(connection),
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        // Rows swipe away from the board they leave: the tab
+                        // gesture and the row gesture never share a direction.
+                        userScrollEnabled = !editMode,
+                        beyondViewportPageCount = 1,
+                    ) { pageIndex ->
+                        val emptyTitle = if (query.isNotBlank()) {
+                            stringResource(R.string.app_empty_no_match)
+                        } else {
+                            stringResource(R.string.app_empty_no_tasks)
+                        }
+                        if (pageIndex == PAGE_MANAGE) {
+                            ManagePage(
+                                tasks = filteredManage,
+                                notePrefixes = notePrefixes,
+                                gridState = manageGridState,
+                                header = manageHeader,
+                                gitPanel = gitPanel,
+                                readmeNodes = readmeNodes,
+                                readmeQuery = query,
+                                onOpenReadme = onOpenReadme,
+                                emptyTitle = emptyTitle,
+                                editMode = editMode,
+                                selection = selection,
+                                openRowKey = openRowKey,
+                                onOpenRow = { openRowKey = it },
+                                onToggleNode = onToggleNode,
+                                onEnterEdit = onEnterEditNode,
+                                onEditTask = onEditTask,
+                                onOpenDetail = onOpenDetail,
+                            )
+                        } else {
+                            TasksPage(
+                                rows = rows,
+                                tasks = taskActive,
+                                selection = selection,
+                                editMode = editMode,
+                                listState = tasksListState,
+                                openRowKey = openRowKey,
+                                onOpenRow = { openRowKey = it },
+                                header = tasksHeader,
+                                emptyTitle = emptyTitle,
+                                onToggleCollapse = onToggleCollapse,
+                                onToggleNode = onToggleNode,
+                                onToggleDone = onToggleDone,
+                                onEnterEdit = onEnterEditNode,
+                                onEditTask = onEditTask,
+                                onOpenDetail = onOpenDetail,
+                                onMove = onMove,
+                                dragEnabled = query.isBlank(),
+                            )
+                        }
+                    }
+                }
+                if (!editMode) {
+                    QuickAddFab(
+                        canUndo = canUndo,
+                        canRedo = canRedo,
+                        onAdd = { showAdd = true },
+                        onNewDetail = onNewDetail,
+                        onUndo = onUndo,
+                        onRedo = onRedo,
+                        gitBusy = gitBusy,
+                        onSync = onSync,
+                    )
+                }
             }
         }
     }

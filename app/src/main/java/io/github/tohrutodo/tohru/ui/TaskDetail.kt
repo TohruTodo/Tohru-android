@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -207,6 +208,7 @@ fun TaskDetailScreen(
     var headingTask by remember { mutableStateOf<Task?>(null) }
     var showUrlLink by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = DETAIL_EDIT) { 2 }
+    val window = rememberWindowLayout()
     val editListState = rememberLazyListState()
     val previewListState = rememberLazyListState()
     var editBodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -407,7 +409,7 @@ fun TaskDetailScreen(
             ?.let { MarkdownDocument.sections(it.node, it.content) }
             .orEmpty()
     }
-    val editing = pagerState.currentPage == DETAIL_EDIT
+    val editing = window.wide || pagerState.currentPage == DETAIL_EDIT
     val outline = remember(sections, markdownContent, editing, title, parsed) {
         buildOutline(
             sections = sections,
@@ -630,19 +632,21 @@ fun TaskDetailScreen(
                                 onClick = ::redoDraft,
                             )
                         }
-                        TohruIconButton(
-                            icon = if (editing) R.drawable.ic_preview else R.drawable.ic_edit,
-                            description = stringResource(
-                                if (editing) R.string.ui_preview else R.string.ui_edit,
-                            ),
-                            onClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        if (editing) DETAIL_PREVIEW else DETAIL_EDIT,
-                                    )
-                                }
-                            },
-                        )
+                        if (!window.wide) {
+                            TohruIconButton(
+                                icon = if (editing) R.drawable.ic_preview else R.drawable.ic_edit,
+                                description = stringResource(
+                                    if (editing) R.string.ui_preview else R.string.ui_edit,
+                                ),
+                                onClick = {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            if (editing) DETAIL_PREVIEW else DETAIL_EDIT,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                         if (editing || hasHeadings || showArchive) {
                             Box {
                                 TohruIconButton(
@@ -770,15 +774,9 @@ fun TaskDetailScreen(
             return@Scaffold
         }
         val currentBody = bodyValue.text
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .focusRequester(contentFocus)
-                .focusable(),
-            beyondViewportPageCount = 1,
-        ) { page ->
+
+        @Composable
+        fun DetailContent(page: Int) {
             val pageEditable = page == DETAIL_EDIT
             DetailPage(
                 listState = if (pageEditable) editListState else previewListState,
@@ -852,6 +850,46 @@ fun TaskDetailScreen(
                 onOpenTaskLink = onOpenTaskLink,
                 taskExists = taskExists,
             )
+        }
+
+        if (window.wide) {
+            // Both pages fit side by side: edit on the left, rendered copy on
+            // the right, with no page switch to hunt for.
+            Row(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .focusRequester(contentFocus)
+                        .focusable(),
+                ) {
+                    DetailContent(DETAIL_EDIT)
+                }
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                ) {
+                    DetailContent(DETAIL_PREVIEW)
+                }
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .focusRequester(contentFocus)
+                    .focusable(),
+                beyondViewportPageCount = 1,
+            ) { page ->
+                DetailContent(page)
+            }
         }
 
         if (showOutline) {

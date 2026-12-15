@@ -98,10 +98,7 @@ fun GitPanel(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        val infoTop: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.git_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
@@ -155,6 +152,8 @@ fun GitPanel(
                     }
                 }
             }
+        }
+        val infoBottom: @Composable () -> Unit = {
             state.lastCommit?.let { commit ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(ClusterGap)) {
@@ -222,46 +221,118 @@ fun GitPanel(
             lastSyncLabel?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        }
+        val info: @Composable () -> Unit = {
+            infoTop()
+            infoBottom()
+        }
+        val primary: @Composable () -> Unit = {
+            TextButton(
+                onClick = onCommit,
+                enabled = !busy &&
+                    state.pendingFiles > 0 &&
+                    state.conflicts.isEmpty(),
             ) {
-                TextButton(
-                    onClick = onCommit,
-                    enabled = !busy &&
-                        state.pendingFiles > 0 &&
-                        state.conflicts.isEmpty(),
-                ) {
-                    Text(stringResource(R.string.git_action_commit))
-                }
-                TextButton(onClick = onFetch, enabled = !busy && state.remoteConfigured) { Text(stringResource(R.string.git_action_fetch)) }
-                TextButton(
-                    onClick = onPull,
-                    enabled = !busy && state.remoteConfigured && state.dirtyFiles.isEmpty() && state.conflicts.isEmpty(),
-                ) { Text(stringResource(R.string.git_action_pull)) }
-                TextButton(
-                    onClick = onPush,
-                    enabled = !busy && state.remoteConfigured && state.dirtyFiles.isEmpty() &&
-                        state.ahead > 0 && state.conflicts.isEmpty(),
-                ) { Text(stringResource(R.string.git_action_push)) }
+                Text(stringResource(R.string.git_action_commit))
             }
+            TextButton(onClick = onFetch, enabled = !busy && state.remoteConfigured) { Text(stringResource(R.string.git_action_fetch)) }
+            TextButton(
+                onClick = onPull,
+                enabled = !busy && state.remoteConfigured && state.dirtyFiles.isEmpty() && state.conflicts.isEmpty(),
+            ) { Text(stringResource(R.string.git_action_pull)) }
+            TextButton(
+                onClick = onPush,
+                enabled = !busy && state.remoteConfigured && state.dirtyFiles.isEmpty() &&
+                    state.ahead > 0 && state.conflicts.isEmpty(),
+            ) { Text(stringResource(R.string.git_action_push)) }
+        }
+        val secondary: @Composable () -> Unit = {
+            TextButton(onClick = onHistory) { Text(stringResource(R.string.git_history)) }
+            TextButton(onClick = onExport, enabled = !busy) { Text(stringResource(R.string.git_export_zip)) }
+            TextButton(onClick = onImport, enabled = !busy) { Text(stringResource(R.string.git_import_zip)) }
+            if (!state.remoteConfigured) {
+                TextButton(onClick = onSettings) { Text(stringResource(R.string.git_open_settings)) }
+            }
+            TextButton(
+                onClick = onSync,
+                enabled = !busy && state.remoteConfigured && state.conflicts.isEmpty(),
+            ) { Text(stringResource(R.string.git_action_sync)) }
+        }
+        val resolve: @Composable () -> Unit = {
             if (state.conflicts.isNotEmpty()) {
                 TextButton(onClick = onResolve, enabled = !busy) { Text(stringResource(R.string.git_resolve_conflicts)) }
             }
+        }
+        val actions: @Composable () -> Unit = {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TextButton(onClick = onHistory) { Text(stringResource(R.string.git_history)) }
-                TextButton(onClick = onExport, enabled = !busy) { Text(stringResource(R.string.git_export_zip)) }
-                TextButton(onClick = onImport, enabled = !busy) { Text(stringResource(R.string.git_import_zip)) }
-                if (!state.remoteConfigured) {
-                    TextButton(onClick = onSettings) { Text(stringResource(R.string.git_open_settings)) }
+                primary()
+            }
+            resolve()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                secondary()
+            }
+        }
+        if (rememberWindowLayout().wide) {
+            // Wide windows pair each state block with an action group: the
+            // primary actions sit beside the Git status and the secondary
+            // actions beside the last commit.
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        infoTop()
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            primary()
+                        }
+                        resolve()
+                    }
                 }
-                TextButton(
-                    onClick = onSync,
-                    enabled = !busy && state.remoteConfigured && state.conflicts.isEmpty(),
-                ) { Text(stringResource(R.string.git_action_sync)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        infoBottom()
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            secondary()
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                info()
+                actions()
             }
         }
     }

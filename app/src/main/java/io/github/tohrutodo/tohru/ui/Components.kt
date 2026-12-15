@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -426,9 +428,20 @@ fun InstantSheet(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            // A short window is a landscape phone: the sheet takes the whole
+            // height so the form scrolls instead of being pinned to a sliver.
+            val window = rememberWindowLayout()
             androidx.compose.material3.Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .then(
+                        if (window.short) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier
+                                .widthIn(max = ContentMaxWidth)
+                                .fillMaxWidth()
+                        },
+                    )
                     .heightIn(max = 520.dp)
                     .clickable(
                         interactionSource = androidx.compose.runtime.remember {
@@ -437,18 +450,25 @@ fun InstantSheet(
                         indication = null,
                         onClick = {},
                     ),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                shape = if (window.short) {
+                    RectangleShape
+                } else {
+                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                },
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 2.dp,
             ) {
                 Column(
-                    modifier = if (scrollable) {
-                        Modifier
-                            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                            .padding(16.dp)
-                    } else {
-                        Modifier.padding(16.dp)
-                    },
+                    modifier = Modifier
+                        .then(if (window.short) Modifier.statusBarsPadding() else Modifier)
+                        .then(
+                            if (scrollable) {
+                                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(16.dp),
                     content = content,
                 )
             }
